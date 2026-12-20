@@ -1,0 +1,178 @@
+{
+  "@@locale": "en",
+  "appTitle": "Block Grid",
+  "@appTitle": {
+    "description": "Application and main menu title"
+  },
+  "play": "Play",
+  "@play": {
+    "description": "Main menu primary button"
+  },
+  "score": "Score",
+  "@score": {
+    "description": "Current score label on the game screen"
+  },
+  "best": "Best",
+  "@best": {
+    "description": "Best score label on the game screen"
+  },
+  "restart": "Restart",
+  "@restart": {
+    "description": "Restart button on the game screen"
+  },
+  "supportAuthor": "Support the author",
+  "@supportAuthor": {
+    "description": "Secondary button that opens the Ko-fi support page"
+  },
+  "supportError": "Could not open the support page",
+  "@supportError": {
+    "description": "SnackBar shown when the support URL cannot be opened"
+  },
+  "gameOver": "Game over",
+  "@gameOver": {
+    "description": "Game over overlay title"
+  },
+  "playAgain": "Play again",
+  "@playAgain": {
+    "description": "Game over overlay primary button"
+  },
+  "backToMenu": "Menu",
+  "@backToMenu": {
+    "description": "Game over overlay button returning to the main menu"
+  },
+  "scoreValue": "Score: {score}",
+  "@scoreValue": {
+    "description": "Score shown with its label, e.g. in the game over card",
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "bestValue": "Best: {best}",
+  "@bestValue": {
+    "description": "Best score shown with its label",
+    "placeholders": {
+      "best": {
+        "type": "int"
+      }
+    }
+  },
+  "comboLabel": "Combo ×{count}",
+  "@comboLabel": {
+    "description": "Combo multiplier label in the floating score popup",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settings": "Settings",
+  "sectionGameFeel": "Game feel",
+  "settingsHaptics": "Vibration",
+  "settingsAnimations": "Animations",
+  "settingsPreviewLines": "Line highlight",
+  "sectionLanguage": "Language",
+  "languageSystem": "System",
+  "languageRussian": "Русский",
+  "languageEnglish": "English",
+  "languageSpanish": "Español",
+  "languagePortugueseBr": "Português (Brasil)",
+  "languageGerman": "Deutsch",
+  "languageFrench": "Français",
+  "sectionData": "Data",
+  "resetBest": "Reset best score",
+  "resetBestTitle": "Reset best score?",
+  "resetBestBody": "Your best score will be permanently erased. Your settings will stay unchanged.",
+  "cancel": "Cancel",
+  "reset": "Reset",
+  "sectionAbout": "About",
+  "versionLabel": "Version {version}",
+  "@versionLabel": {
+    "description": "App version shown in the About section",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionSound": "Sound",
+  "settingsSfx": "Sound effects",
+  "settingsSfxVolume": "Effects volume",
+  "settingsMusic": "Music",
+  "settingsMusicVolume": "Music volume",
+  "volumePercent": "{value}%",
+  "sectionCustomSounds": "Custom sounds",
+  "soundPlace": "Block placement",
+  "soundClear": "Line clear",
+  "soundLose": "Game over",
+  "soundStandard": "Standard",
+  "previewSound": "Preview",
+  "chooseSound": "Choose file",
+  "resetSound": "Reset to standard",
+  "customSoundError": "Could not play this sound file. Standard sound restored.",
+  "audioTooLargeError": "Audio file is too large (max 5 MB).",
+  "audioUnsupportedError": "Unsupported or damaged audio file. Use MP3, WAV, OGG, or M4A.",
+  "sectionAppearance": "Appearance",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "themeGradient": "Gradient",
+  "backgroundPreview": "Background preview",
+  "backgroundCustom": "Custom background",
+  "backgroundStandard": "Built-in theme background",
+  "chooseBackground": "Choose background",
+  "removeBackground": "Remove custom background",
+  "backgroundTooLargeError": "Image is too large (max 10 MB).",
+  "backgroundInvalidError": "Could not read this image. Use JPG, PNG, or WebP.",
+  "@volumePercent": {
+    "description": "Volume percentage label",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "resume": "Continue",
+  "runSummaryTitle": "Run summary",
+  "summaryLines": "Lines cleared: {count}",
+  "@summaryLines": {
+    "description": "Lines cleared total in run summary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "summaryMaxCombo": "Max combo: ×{count}",
+  "@summaryMaxCombo": {
+    "description": "Maximum combo multiplier in run summary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "summaryTime": "Time: {time}",
+  "@summaryTime": {
+    "description": "Run duration in minutes:seconds",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "summaryPieces": "Pieces placed: {count}",
+  "@summaryPieces": {
+    "description": "Number of placed pieces in run summary",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionDifficulty": "Difficulty",
+  "difficultyOff": "Off",
+  "difficultyWeak": "Weak",
+  "difficultyMedium": "Medium",
+  "difficultyStrong": "Strong"
+}

@@ -1,0 +1,574 @@
+import 'dart:math';
+
+import 'package:block_grid_app/game/difficulty_adjuster.dart';
+import 'package:block_grid_app/game/game_config.dart';
+import 'package:block_grid_app/game/game_controller.dart';
+import 'package:block_grid_app/game/game_snapshot.dart';
+import 'package:block_grid_app/game/models.dart';
+import 'package:block_grid_app/game/piece_catalog.dart';
+import 'package:block_grid_app/game/settings_controller.dart';
+import 'package:block_grid_app/game/settings_store.dart';
+import 'package:block_grid_app/l10n/app_localizations.dart';
+import 'package:block_grid_app/main.dart';
+import 'package:block_grid_app/ui/game_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_locale_helper.dart';
+
+class FakeGameSnapshotStore implements GameSnapshotStore {
+  GameSnapshot? stored;
+  int saves = 0;
+  int clears = 0;
+
+  @override
+  Future<GameSnapshot?> load() async => stored;
+
+  @override
+  Future<void> save(GameSnapshot snapshot) async {
+    stored = snapshot;
+    saves++;
+  }
+
+  @override
+  Future<void> clear() async {
+    stored = null;
+    clears++;
+  }
+}
+
+class FakeSettingsStore implements SettingsStore {
+  AppSettings stored;
+  int saves = 0;
+  FakeSettingsStore([this.stored = const AppSettings()]);
+
+  @override
+  Future<AppSettings> load() async => stored;
+
+  @override
+  Future<void> save(AppSettings settings) async {
+    stored = settings;
+    saves++;
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('new labels exist in all supported locales', () async {
+    const locales = [
+      Locale('ru'),
+      Locale('en'),
+      Locale('es'),
+      Locale('pt', 'BR'),
+      Locale('pt'),
+      Locale('de'),
+      Locale('fr'),
+    ];
+    for (final locale in locales) {
+      final l10n = await AppLocalizations.delegate.load(locale);
+      expect(l10n.resume, isNotEmpty, reason: '$locale resume');
+      expect(l10n.runSummaryTitle, isNotEmpty, reason: '$locale summary');
+      expect(l10n.summaryLines(2), contains('2'), reason: '$locale lines');
+      expect(l10n.summaryMaxCombo(3), contains('3'), reason: '$locale combo');
+      expect(
+        l10n.summaryTime('1:05'),
+        contains('1:05'),
+        reason: '$locale time',
+      );
+      expect(l10n.summaryPieces(4), contains('4'), reason: '$locale pieces');
+      expect(l10n.sectionDifficulty, isNotEmpty, reason: '$locale difficulty');
+      expect(l10n.difficultyOff, isNotEmpty);
+      expect(l10n.difficultyWeak, isNotEmpty);
+      expect(l10n.difficultyMedium, isNotEmpty);
+      expect(l10n.difficultyStrong, isNotEmpty);
+    }
+  });
+
+  group('adaptive difficulty levels', () {
+    test('off always returns base 50/35/15 regardless of score or form', () {
+      final a = DifficultyAdjuster(level: AdaptiveDifficulty.off);
+      for (var i = 0; i < 24; i++) {
+        a.recordPlacement(linesCleared: 4, occupancy: 0.8);
+      }
+      final p = a.probabilitiesFor(100000);
+      expect(p.easy, closeTo(0.50, 1e-9));
+      expect(p.medium, closeTo(0.35, 1e-9));
+      expect(p.hard, closeTo(0.15, 1e-9));
+    });
+
+    test('medium keeps the previous correction behavior', () {
+      final p = DifficultyAdjuster(
+        level: AdaptiveDifficulty.medium,
+      ).probabilitiesFor(100000);
+      expect(p.easy, closeTo(0.40, 1e-9));
+      expect(p.medium, closeTo(0.35, 1e-9));
+      expect(p.hard, closeTo(0.25, 1e-9));
+    });
+
+    test('weak and strong scale the correction gain with the same clamp', () {
+      final weak = DifficultyAdjuster(
+        level: AdaptiveDifficulty.weak,
+      ).probabilitiesFor(1000);
+      final medium = DifficultyAdjuster(
+        level: AdaptiveDifficulty.medium,
+      ).probabilitiesFor(1000);
+      final strong = DifficultyAdjuster(
+        level: AdaptiveDifficulty.strong,
+      ).probabilitiesFor(1000);
+      expect(weak.hard, closeTo(0.17, 1e-9)); // 15 + 2
+      expect(medium.hard, closeTo(0.19, 1e-9)); // 15 + 4
+      expect(strong.hard, closeTo(0.21, 1e-9)); // 15 + 6
+      expect(medium.easy, closeTo(0.46, 1e-9));
+      expect(weak.medium, closeTo(0.35, 1e-9));
+      expect(strong.medium, closeTo(0.35, 1e-9));
+
+      final capped = DifficultyAdjuster(
+        level: AdaptiveDifficulty.strong,
+      ).probabilitiesFor(100000);
+      expect(capped.hard, closeTo(0.30, 1e-9)); // 15 + 10*1.5
+      expect(capped.easy, closeTo(0.35, 1e-9));
+    });
+  });
+
+  group('game save / resume', () {
+    test('saves and restores board, tray, score, streak, index and adjuster', () async {
+      final store = FakeGameSnapshotStore();
+      final c = GameController(gameStore: store, rng: Random(1));
+      await c.newGame();
+      c.board[0] = 2;
+      c.board[63] = 5;
+      c.tray = <TrayPiece?>[
+        TrayPiece(PieceCatalog.byId('E02'), 3),
+        null,
+        TrayPiece(PieceCatalog.byId('H01'), 1),
+      ];
+      c.score = 123;
+      c.streak = 4;
+      c.dealtHandIndex = 7;
+      c.elapsedSeconds = 99;
+      c.linesCleared = 12;
+      c.maxCombo = 5;
+      c.piecesPlaced = 20;
+      // Hot form from a complete window, then partial next window.
+      for (var i = 0; i < 12; i++) {
+        c.adjuster.recordPlacement(linesCleared: 4, occupancy: 0.3);
+      }
+      for (var i = 0; i < 11; i++) {
+        c.adjuster.recordPlacement(linesCleared: 0, occupancy: 0.3);
+      }
+      expect(c.adjuster.formShift, 10);
+      expect(c.adjuster.windowPlacements, 11);
+
+      await c.saveCurrentGame();
+      expect(c.hasSavedGame, isTrue);
+      expect(store.stored, isNotNull);
+
+      final restored = GameController(
+        gameStore: store,
+        rng: Random(2),
+      )..setDifficultyLevel(AdaptiveDifficulty.strong);
+      expect(await restored.loadSavedGame(), isTrue);
+      expect(restored.board[0], 2);
+      expect(restored.board[63], 5);
+      expect(restored.tray[0]!.def.id, 'E02');
+      expect(restored.tray[0]!.colorIndex, 3);
+      expect(restored.tray[1], isNull);
+      expect(restored.tray[2]!.def.id, 'H01');
+      expect(restored.score, 123);
+      expect(restored.streak, 4);
+      expect(restored.dealtHandIndex, 7);
+      expect(restored.elapsedSeconds, 99);
+      expect(restored.linesCleared, 12);
+      expect(restored.maxCombo, 5);
+      expect(restored.piecesPlaced, 20);
+      expect(restored.adjuster.formShift, 10);
+      expect(restored.adjuster.struggle, isFalse);
+      expect(restored.adjuster.windowPlacements, 11);
+      expect(restored.adjuster.windowLines, 0);
+      expect(restored.adjuster.level, AdaptiveDifficulty.strong);
+      expect(restored.hasSavedGame, isTrue);
+      expect(restored.hasActiveRun, isTrue);
+    });
+
+    test('starting a new game clears the saved run and resets state', () async {
+      final store = FakeGameSnapshotStore();
+      final c = GameController(gameStore: store, rng: Random(1));
+      await c.newGame();
+      c.score = 77;
+      c.board[1] = 3;
+      await c.saveCurrentGame();
+      expect(store.stored, isNotNull);
+
+      await c.newGame();
+      expect(store.stored, isNull);
+      expect(c.score, 0);
+      expect(c.streak, 0);
+      expect(c.dealtHandIndex, 1);
+      expect(c.board.every((v) => v == -1), isTrue);
+      expect(c.gameOver, isFalse);
+
+      final fresh = GameController(gameStore: store, rng: Random(2));
+      expect(await fresh.loadSavedGame(), isFalse);
+    });
+
+    test('restores after full controller recreation with fake store', () async {
+      final store = FakeGameSnapshotStore();
+      final first = GameController(gameStore: store, rng: Random(3));
+      await first.newGame();
+      first.score = 456;
+      first.streak = 2;
+      first.dealtHandIndex = 3;
+      await first.saveCurrentGame();
+
+      final second = GameController(gameStore: store, rng: Random(4));
+      expect(await second.loadSavedGame(), isTrue);
+      expect(second.score, 456);
+      expect(second.streak, 2);
+      expect(second.dealtHandIndex, 3);
+      expect(second.tray.whereType<TrayPiece>().length, 3);
+    });
+
+    test('SharedPreferences snapshot store round-trips and clears', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = SharedPrefsGameSnapshotStore();
+      final snapshot = GameSnapshot(
+        board: List<int>.generate(64, (i) => i == 0 ? 1 : -1),
+        tray: [
+          const SavedTrayPiece('E01', 2),
+          null,
+          const SavedTrayPiece('M01', 0),
+        ],
+        score: 42,
+        streak: 1,
+        dealtHandIndex: 2,
+        formShift: -10,
+        struggle: true,
+        windowPlacements: 5,
+        windowLines: 2,
+        elapsedSeconds: 65,
+        linesCleared: 3,
+        maxCombo: 2,
+        piecesPlaced: 8,
+      );
+      await store.save(snapshot);
+      final loaded = await store.load();
+      expect(loaded, isNotNull);
+      expect(loaded!.board, snapshot.board);
+      expect(loaded.tray[0]?.defId, 'E01');
+      expect(loaded.tray[1], isNull);
+      expect(loaded.tray[2]?.colorIndex, 0);
+      expect(loaded.score, 42);
+      expect(loaded.formShift, -10);
+      expect(loaded.struggle, isTrue);
+      expect(loaded.windowPlacements, 5);
+      expect(loaded.windowLines, 2);
+      expect(loaded.elapsedSeconds, 65);
+      expect(loaded.linesCleared, 3);
+      expect(loaded.maxCombo, 2);
+      expect(loaded.piecesPlaced, 8);
+
+      await store.clear();
+      expect(await store.load(), isNull);
+    });
+
+    test('corrupt saved json is ignored', () async {
+      SharedPreferences.setMockInitialValues({
+        GameConfig.savedGameKey: '{bad json',
+      });
+      expect(await SharedPrefsGameSnapshotStore().load(), isNull);
+    });
+
+    test('placement updates run stats and restart resets them', () async {
+      final c = GameController(rng: Random(1));
+      await c.newGame();
+      final e01 = PieceCatalog.byId('E01');
+      c.tray = <TrayPiece?>[
+        TrayPiece(e01, 0),
+        TrayPiece(e01, 1),
+        TrayPiece(e01, 2),
+      ];
+      for (var col = 1; col < 8; col++) {
+        c.board[3 * 8 + col] = 1;
+      }
+      c.tickSecond();
+      expect(c.elapsedSeconds, 1);
+      expect(c.place(0, 3, 0), isTrue);
+      expect(c.piecesPlaced, 1);
+      expect(c.linesCleared, 1);
+      expect(c.maxCombo, 1);
+      expect(c.lastLines, 1);
+      c.restart();
+      expect(c.elapsedSeconds, 0);
+      expect(c.piecesPlaced, 0);
+      expect(c.linesCleared, 0);
+      expect(c.maxCombo, 0);
+    });
+  });
+
+  testWidgets('game timer accumulates elapsed seconds and stops on dispose', (
+    tester,
+  ) async {
+    final c = GameController(rng: Random(1));
+    await c.newGame();
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(
+          controller: c,
+          settings: AppSettingsController(),
+        ),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(c.elapsedSeconds, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('pausing the app saves active run and settings', (tester) async {
+    final snapshotStore = FakeGameSnapshotStore();
+    final settingsStore = FakeSettingsStore();
+    final settings = AppSettingsController(store: settingsStore);
+    await settings.load();
+    final c = GameController(gameStore: snapshotStore, rng: Random(1));
+    await c.newGame();
+    c.score = 64;
+    c.board[0] = 2;
+    await tester.pumpWidget(
+      BlockGridApp(controller: c, settings: settings),
+    );
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(snapshotStore.stored?.score, 64);
+    expect(snapshotStore.stored?.board[0], 2);
+    expect(settingsStore.saves, greaterThan(0));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+  });
+
+  group('run summary and menu flow', () {
+    testWidgets('summary shows score, lines, max combo, time and pieces', (
+      tester,
+    ) async {
+      final c = GameController(rng: Random(1))
+        ..score = 321
+        ..best = 500
+        ..linesCleared = 7
+        ..maxCombo = 4
+        ..elapsedSeconds = 125
+        ..piecesPlaced = 9
+        ..gameOver = true;
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: c,
+            settings: AppSettingsController(),
+            onMenu: () {},
+          ),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Итоги забега'), findsOneWidget);
+      expect(find.text('Игра окончена'), findsOneWidget);
+      expect(find.text('Счёт: 321'), findsOneWidget);
+      expect(find.text('Рекорд: 500'), findsOneWidget);
+      expect(find.text('Очищено линий: 7'), findsOneWidget);
+      expect(find.text('Макс. комбо: ×4'), findsOneWidget);
+      expect(find.text('Время: 2:05'), findsOneWidget);
+      expect(find.text('Поставлено фигур: 9'), findsOneWidget);
+      expect(find.text('Играть снова'), findsOneWidget);
+      expect(find.text('В меню'), findsOneWidget);
+    });
+
+    testWidgets('summary is hidden during active run and shown once on game over', (
+      tester,
+    ) async {
+      final c = GameController(rng: Random(1));
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: c,
+            settings: AppSettingsController(),
+            onMenu: () {},
+          ),
+          locale: const Locale('ru'),
+        ),
+      );
+      expect(find.text('Итоги забега'), findsNothing);
+      c.gameOver = true;
+      c.notifyListeners();
+      await tester.pump();
+      expect(find.text('Итоги забега'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Итоги забега'), findsOneWidget);
+    });
+
+    testWidgets('back to menu during run saves and Continue restores it', (
+      tester,
+    ) async {
+      final snapshotStore = FakeGameSnapshotStore();
+      final settings = AppSettingsController(store: FakeSettingsStore());
+      await settings.load();
+      final c = GameController(
+        gameStore: snapshotStore,
+        rng: Random(1),
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          home: AppRoot(controller: c, settings: settings),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Продолжить'), findsNothing);
+      await tester.tap(find.text('Играть'));
+      await tester.pump();
+      expect(find.text('Счёт'), findsOneWidget);
+      expect(find.text('В меню'), findsOneWidget);
+
+      c.score = 42;
+      c.board[0] = 3;
+      await tester.tap(find.text('В меню'));
+      await tester.pumpAndSettle();
+      expect(find.text('Сетка блоков'), findsOneWidget);
+      expect(c.hasSavedGame, isTrue);
+      expect(snapshotStore.stored, isNotNull);
+      expect(find.text('Продолжить'), findsOneWidget);
+
+      await tester.tap(find.text('Продолжить'));
+      await tester.pump();
+      expect(find.text('Счёт'), findsOneWidget);
+      expect(c.score, 42);
+      expect(c.board[0], 3);
+    });
+
+    testWidgets('new game from saved menu clears saved run', (tester) async {
+      final snapshotStore = FakeGameSnapshotStore();
+      final c = GameController(
+        gameStore: snapshotStore,
+        rng: Random(1),
+      );
+      await c.newGame();
+      c.score = 99;
+      await c.saveCurrentGame();
+      final settings = AppSettingsController();
+      await tester.pumpWidget(
+        localizedApp(
+          home: AppRoot(controller: c, settings: settings),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Продолжить'), findsOneWidget);
+      await tester.tap(find.text('Играть'));
+      await tester.pump();
+      await tester.pump();
+      expect(c.score, 0);
+      expect(snapshotStore.stored, isNull);
+      expect(find.text('Счёт'), findsOneWidget);
+    });
+
+    testWidgets('Continue after full restart restores the run', (
+      tester,
+    ) async {
+      final snapshotStore = FakeGameSnapshotStore();
+      final first = GameController(
+        gameStore: snapshotStore,
+        rng: Random(1),
+      );
+      await first.newGame();
+      first.score = 88;
+      first.streak = 3;
+      first.board[5] = 4;
+      await first.saveCurrentGame();
+
+      final second = GameController(
+        gameStore: snapshotStore,
+        rng: Random(2),
+      );
+      expect(await second.loadSavedGame(), isTrue);
+      await tester.pumpWidget(
+        localizedApp(
+          home: AppRoot(
+            controller: second,
+            settings: AppSettingsController(),
+          ),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Продолжить'), findsOneWidget);
+      await tester.tap(find.text('Продолжить'));
+      await tester.pump();
+      expect(find.text('Счёт'), findsOneWidget);
+      expect(second.score, 88);
+      expect(second.streak, 3);
+      expect(second.board[5], 4);
+    });
+
+    testWidgets('summary buttons restart or return to menu', (tester) async {
+      final c = GameController(rng: Random(1))
+        ..score = 55
+        ..gameOver = true;
+      var returned = false;
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: c,
+            settings: AppSettingsController(),
+            onMenu: () => returned = true,
+          ),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Играть снова'));
+      await tester.pump();
+      expect(c.gameOver, isFalse);
+      expect(c.score, 0);
+      expect(find.text('Итоги забега'), findsNothing);
+
+      c.gameOver = true;
+      c.notifyListeners();
+      await tester.pump();
+      await tester.tap(find.text('В меню'));
+      await tester.pump();
+      expect(returned, isTrue);
+    });
+
+    testWidgets('settings difficulty options persist and update controller level', (
+      tester,
+    ) async {
+      final store = FakeSettingsStore();
+      final settings = AppSettingsController(store: store);
+      await settings.load();
+      expect(settings.adaptiveDifficulty, 'off');
+      final c = GameController(rng: Random(1));
+      await tester.pumpWidget(
+        localizedApp(
+          home: AppRoot(controller: c, settings: settings),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Настройки'));
+      await tester.pumpAndSettle();
+      for (final label in ['Сложность', 'Выкл.', 'Слабая', 'Средняя', 'Сильная']) {
+        await tester.scrollUntilVisible(
+          find.text(label),
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text(label), findsOneWidget);
+      }
+      await tester.tap(find.text('Сильная'));
+      await tester.pumpAndSettle();
+      expect(settings.adaptiveDifficulty, 'strong');
+      expect(store.stored.adaptiveDifficulty, 'strong');
+      expect(c.adjuster.level, AdaptiveDifficulty.strong);
+    });
+  });
+}

@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../audio/game_audio.dart';
+import '../game/game_config.dart';
+import '../l10n/app_localizations.dart';
+import 'app_background.dart';
+import 'board_view.dart';
+
+typedef UrlOpener = Future<bool> Function(Uri uri);
+
+Future<bool> _launchExternal(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
+
+/// Minimal start screen: title, Play, best score if any, support and settings.
+class MenuScreen extends StatelessWidget {
+  final int best;
+  final VoidCallback onPlay;
+  final VoidCallback onSettings;
+  final VoidCallback? onContinue;
+  final bool hasSavedGame;
+  final GameAudio audio;
+  final bool sfxEnabled;
+  final UrlOpener? openUrl;
+
+  const MenuScreen({
+    super.key,
+    required this.best,
+    required this.onPlay,
+    required this.onSettings,
+    this.onContinue,
+    this.hasSavedGame = false,
+    this.audio = const NoopGameAudio(),
+    this.sfxEnabled = true,
+    this.openUrl,
+  });
+
+  void _click() {
+    if (sfxEnabled) {
+      audio.playClick();
+    }
+  }
+
+  Future<void> _openSupport(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    bool opened;
+    try {
+      opened = await (openUrl ?? _launchExternal)(Uri.parse(supportUrl));
+    } catch (_) {
+      opened = false;
+    }
+    if (!context.mounted || opened) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.supportError)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Simple decorative 3x3 blocks motif (no branding).
+                SizedBox(
+                  width: 140,
+                  child: GridView.count(
+                    crossAxisCount: 3,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    children: [
+                      for (var i = 0; i < 9; i++)
+                        if (i == 4)
+                          const SizedBox.shrink() // hollow center
+                        else
+                          Container(
+                            decoration: BoxDecoration(
+                              color: pieceColors[i % pieceColors.length],
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    l10n.appTitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 36,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+                if (hasSavedGame && onContinue != null) ...[
+                  FilledButton(
+                    onPressed: () {
+                      _click();
+                      onContinue!();
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(220, 56),
+                      textStyle: const TextStyle(fontSize: 20),
+                    ),
+                    child: Text(l10n.resume),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () {
+                      _click();
+                      onPlay();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.onSurface,
+                      minimumSize: const Size(220, 56),
+                      textStyle: const TextStyle(fontSize: 20),
+                    ),
+                    child: Text(l10n.play),
+                  ),
+                ] else
+                  FilledButton(
+                    onPressed: () {
+                      _click();
+                      onPlay();
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(220, 56),
+                      textStyle: const TextStyle(fontSize: 20),
+                    ),
+                    child: Text(l10n.play),
+                  ),
+                if (best > 0) ...[
+                  const SizedBox(height: 20),
+                  Text(
+                    l10n.bestValue(best),
+                    style: TextStyle(
+                      color: AppVisuals.bestScoreColor(context),
+                      fontSize: 18,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 32),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    _click();
+                    _openSupport(context);
+                  },
+                  icon: const Icon(Icons.favorite, size: 18),
+                  label: Text(
+                    l10n.supportAuthor,
+                    textAlign: TextAlign.center,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scheme.onSurfaceVariant,
+                    minimumSize: const Size(220, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    _click();
+                    onSettings();
+                  },
+                  icon: const Icon(Icons.settings, size: 18),
+                  label: Text(
+                    l10n.settings,
+                    textAlign: TextAlign.center,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scheme.onSurfaceVariant,
+                    minimumSize: const Size(220, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

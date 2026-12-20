@@ -1,0 +1,165 @@
+import 'dart:io';
+import 'dart:ui' show Locale;
+
+import 'package:flutter/foundation.dart';
+
+import 'settings_store.dart';
+
+class AppSettingsController extends ChangeNotifier {
+  final SettingsStore? store;
+  AppSettings _settings;
+
+  AppSettingsController({
+    this.store,
+    AppSettings initial = const AppSettings(),
+  }) : _settings = initial;
+
+  AppSettings get settings => _settings;
+  bool get hapticsEnabled => _settings.hapticsEnabled;
+  bool get animationsEnabled => _settings.animationsEnabled;
+  bool get previewLinesEnabled => _settings.previewLinesEnabled;
+  String get localeCode => _settings.localeCode;
+  bool get sfxEnabled => _settings.sfxEnabled;
+  bool get musicEnabled => _settings.musicEnabled;
+  double get sfxVolume => _settings.sfxVolume;
+  double get musicVolume => _settings.musicVolume;
+  String get adaptiveDifficulty => _settings.adaptiveDifficulty;
+  String get themeCode => _settings.themeCode;
+  String get customBackgroundPath => _settings.customBackgroundPath;
+  String get customPlaceSoundPath => _settings.customPlaceSoundPath;
+  String get customClearSoundPath => _settings.customClearSoundPath;
+  String get customLoseSoundPath => _settings.customLoseSoundPath;
+
+  Locale? get locale {
+    switch (_settings.localeCode) {
+      case 'system':
+        return null;
+      case 'pt_BR':
+        return const Locale('pt', 'BR');
+      case 'ru':
+      case 'en':
+      case 'es':
+      case 'de':
+      case 'fr':
+        return Locale(_settings.localeCode);
+      default:
+        return null;
+    }
+  }
+
+  Future<void> load() async {
+    final store = this.store;
+    if (store == null) return;
+    final loaded = await store.load();
+    final sanitized = await _withoutMissingFiles(loaded);
+    _settings = sanitized;
+    if (sanitized != loaded) {
+      await store.save(sanitized);
+    }
+    notifyListeners();
+  }
+
+  Future<String> _existingPath(String path) async {
+    if (path.isEmpty) return '';
+    try {
+      return await File(path).exists() ? path : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<AppSettings> _withoutMissingFiles(AppSettings s) async {
+    final bg = await _existingPath(s.customBackgroundPath);
+    final place = await _existingPath(s.customPlaceSoundPath);
+    final clear = await _existingPath(s.customClearSoundPath);
+    final lose = await _existingPath(s.customLoseSoundPath);
+    if (bg == s.customBackgroundPath &&
+        place == s.customPlaceSoundPath &&
+        clear == s.customClearSoundPath &&
+        lose == s.customLoseSoundPath) {
+      return s;
+    }
+    return s.copyWith(
+      customBackgroundPath: bg,
+      customPlaceSoundPath: place,
+      customClearSoundPath: clear,
+      customLoseSoundPath: lose,
+    );
+  }
+
+  Future<void> setHapticsEnabled(bool value) =>
+      _apply(_settings.copyWith(hapticsEnabled: value));
+
+  Future<void> setAnimationsEnabled(bool value) =>
+      _apply(_settings.copyWith(animationsEnabled: value));
+
+  Future<void> setPreviewLinesEnabled(bool value) =>
+      _apply(_settings.copyWith(previewLinesEnabled: value));
+
+  Future<void> setLocaleCode(String value) => _apply(
+    _settings.copyWith(
+      localeCode: AppSettings.supportedLocaleCodes.contains(value)
+          ? value
+          : 'system',
+    ),
+  );
+
+  Future<void> setSfxEnabled(bool value) =>
+      _apply(_settings.copyWith(sfxEnabled: value));
+
+  Future<void> setMusicEnabled(bool value) =>
+      _apply(_settings.copyWith(musicEnabled: value));
+
+  Future<void> setSfxVolume(double value) =>
+      _apply(_settings.copyWith(sfxVolume: value.clamp(0.0, 1.0).toDouble()));
+
+  Future<void> setMusicVolume(double value) =>
+      _apply(_settings.copyWith(musicVolume: value.clamp(0.0, 1.0).toDouble()));
+
+  Future<void> setAdaptiveDifficulty(String value) => _apply(
+    _settings.copyWith(
+      adaptiveDifficulty: AppSettings.supportedAdaptiveDifficulties.contains(
+        value,
+      )
+          ? value
+          : 'off',
+    ),
+  );
+
+  Future<void> persist() async => store?.save(_settings);
+
+  Future<void> selectTheme(String value) {
+    if (!AppSettings.supportedThemeCodes.contains(value)) {
+      return Future.value();
+    }
+    return _apply(
+      _settings.copyWith(themeCode: value, customBackgroundPath: ''),
+    );
+  }
+
+  Future<void> setCustomBackgroundPath(String path) =>
+      _apply(_settings.copyWith(customBackgroundPath: path));
+
+  Future<void> clearCustomBackground() => setCustomBackgroundPath('');
+
+  Future<void> setCustomPlaceSoundPath(String path) =>
+      _apply(_settings.copyWith(customPlaceSoundPath: path));
+
+  Future<void> clearCustomPlaceSoundPath() => setCustomPlaceSoundPath('');
+
+  Future<void> setCustomClearSoundPath(String path) =>
+      _apply(_settings.copyWith(customClearSoundPath: path));
+
+  Future<void> clearCustomClearSoundPath() => setCustomClearSoundPath('');
+
+  Future<void> setCustomLoseSoundPath(String path) =>
+      _apply(_settings.copyWith(customLoseSoundPath: path));
+
+  Future<void> clearCustomLoseSoundPath() => setCustomLoseSoundPath('');
+
+  Future<void> _apply(AppSettings next) async {
+    _settings = next;
+    notifyListeners();
+    await store?.save(next);
+  }
+}

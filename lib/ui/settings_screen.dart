@@ -1,0 +1,674 @@
+import 'package:flutter/material.dart';
+
+import '../audio/game_audio.dart';
+import '../game/game_config.dart';
+import '../game/game_controller.dart';
+import '../game/settings_controller.dart';
+import '../game/settings_store.dart';
+import '../l10n/app_localizations.dart';
+import '../services/media_import_service.dart';
+import 'app_background.dart';
+import 'board_view.dart';
+
+class SettingsScreen extends StatelessWidget {
+  final GameController game;
+  final AppSettingsController settings;
+  final GameAudio audio;
+  final MediaImportService media;
+
+  const SettingsScreen({
+    super.key,
+    required this.game,
+    required this.settings,
+    this.audio = const NoopGameAudio(),
+    this.media = const MediaImportService(),
+  });
+
+  void _click() {
+    if (settings.sfxEnabled) {
+      audio.playClick();
+    }
+  }
+
+  void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _confirmReset(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.resetBestTitle),
+        content: Text(l10n.resetBestBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.reset),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await game.resetBest();
+    }
+  }
+
+  String _languageName(AppLocalizations l10n, String code) {
+    switch (code) {
+      case 'ru':
+        return l10n.languageRussian;
+      case 'en':
+        return l10n.languageEnglish;
+      case 'es':
+        return l10n.languageSpanish;
+      case 'pt_BR':
+        return l10n.languagePortugueseBr;
+      case 'de':
+        return l10n.languageGerman;
+      case 'fr':
+        return l10n.languageFrench;
+      default:
+        return l10n.languageSystem;
+    }
+  }
+
+  String _difficultyName(AppLocalizations l10n, String code) {
+    switch (code) {
+      case 'weak':
+        return l10n.difficultyWeak;
+      case 'medium':
+        return l10n.difficultyMedium;
+      case 'strong':
+        return l10n.difficultyStrong;
+      default:
+        return l10n.difficultyOff;
+    }
+  }
+
+  String _themeName(AppLocalizations l10n, String code) {
+    switch (code) {
+      case 'light':
+        return l10n.themeLight;
+      case 'gradient':
+        return l10n.themeGradient;
+      default:
+        return l10n.themeDark;
+    }
+  }
+
+  String _soundTitle(AppLocalizations l10n, GameSoundAction action) {
+    switch (action) {
+      case GameSoundAction.place:
+        return l10n.soundPlace;
+      case GameSoundAction.clear:
+        return l10n.soundClear;
+      case GameSoundAction.lose:
+        return l10n.soundLose;
+    }
+  }
+
+  IconData _soundIcon(GameSoundAction action) {
+    switch (action) {
+      case GameSoundAction.place:
+        return Icons.touch_app_outlined;
+      case GameSoundAction.clear:
+        return Icons.auto_awesome_outlined;
+      case GameSoundAction.lose:
+        return Icons.sentiment_dissatisfied_outlined;
+    }
+  }
+
+  String _soundActionKey(GameSoundAction action) {
+    switch (action) {
+      case GameSoundAction.place:
+        return 'place';
+      case GameSoundAction.clear:
+        return 'clear';
+      case GameSoundAction.lose:
+        return 'lose';
+    }
+  }
+
+  String _customSoundPath(GameSoundAction action) {
+    switch (action) {
+      case GameSoundAction.place:
+        return settings.customPlaceSoundPath;
+      case GameSoundAction.clear:
+        return settings.customClearSoundPath;
+      case GameSoundAction.lose:
+        return settings.customLoseSoundPath;
+    }
+  }
+
+  Future<void> _setCustomSoundPath(
+    GameSoundAction action,
+    String path,
+  ) async {
+    switch (action) {
+      case GameSoundAction.place:
+        await settings.setCustomPlaceSoundPath(path);
+      case GameSoundAction.clear:
+        await settings.setCustomClearSoundPath(path);
+      case GameSoundAction.lose:
+        await settings.setCustomLoseSoundPath(path);
+    }
+  }
+
+  Future<void> _clearCustomSoundPath(GameSoundAction action) async {
+    switch (action) {
+      case GameSoundAction.place:
+        await settings.clearCustomPlaceSoundPath();
+      case GameSoundAction.clear:
+        await settings.clearCustomClearSoundPath();
+      case GameSoundAction.lose:
+        await settings.clearCustomLoseSoundPath();
+    }
+  }
+
+  Future<void> _previewAction(
+    BuildContext context,
+    GameSoundAction action,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final customPath = _customSoundPath(action);
+    final ok = await audio.previewAction(action);
+    if (!context.mounted || ok) return;
+    if (customPath.isNotEmpty) {
+      await media.deleteOwnedCopy(customPath);
+      await _clearCustomSoundPath(action);
+    }
+    if (!context.mounted) return;
+    _showMessage(context, l10n.customSoundError);
+  }
+
+  Future<void> _chooseSound(
+    BuildContext context,
+    GameSoundAction action,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final oldPath = _customSoundPath(action);
+    try {
+      final path = await media.pickAndImportSound(
+        _soundActionKey(action),
+      );
+      if (path == null) return;
+      // Always validate by preparing playback; keep it silent when SFX is off.
+      final ok = await audio.previewFile(
+        path,
+        volume: settings.sfxEnabled ? null : 0,
+      );
+      if (!ok) {
+        await media.deleteOwnedCopy(path);
+        if (context.mounted) {
+          _showMessage(context, l10n.customSoundError);
+        }
+        return;
+      }
+      await _setCustomSoundPath(action, path);
+      await media.deleteOwnedCopy(oldPath);
+    } on MediaImportException catch (e) {
+      if (!context.mounted) return;
+      _showMessage(
+        context,
+        e.error == MediaImportError.tooLarge
+            ? l10n.audioTooLargeError
+            : l10n.audioUnsupportedError,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      _showMessage(context, l10n.customSoundError);
+    }
+  }
+
+  Future<void> _resetSound(
+    BuildContext context,
+    GameSoundAction action,
+  ) async {
+    _click();
+    final oldPath = _customSoundPath(action);
+    await _clearCustomSoundPath(action);
+    await media.deleteOwnedCopy(oldPath);
+  }
+
+  Future<void> _selectTheme(BuildContext context, String code) async {
+    _click();
+    final oldBackground = settings.customBackgroundPath;
+    await settings.selectTheme(code);
+    await media.deleteOwnedCopy(oldBackground);
+  }
+
+  Future<void> _chooseBackground(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final path = await media.pickAndImportBackground();
+      if (path == null) return;
+      final oldPath = settings.customBackgroundPath;
+      await settings.setCustomBackgroundPath(path);
+      await media.deleteOwnedCopy(oldPath);
+    } on MediaImportException catch (e) {
+      if (!context.mounted) return;
+      _showMessage(
+        context,
+        e.error == MediaImportError.tooLarge
+            ? l10n.backgroundTooLargeError
+            : l10n.backgroundInvalidError,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      _showMessage(context, l10n.backgroundInvalidError);
+    }
+  }
+
+  Future<void> _removeBackground(BuildContext context) async {
+    _click();
+    final oldPath = settings.customBackgroundPath;
+    await settings.clearCustomBackground();
+    await media.deleteOwnedCopy(oldPath);
+  }
+
+  Widget _sectionTitle(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        fontSize: 13,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
+
+  Widget _volumeSlider(
+    BuildContext context, {
+    required String title,
+    required double value,
+    required ValueChanged<double> onChanged,
+    required String valueLabel,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title)),
+              const SizedBox(width: 8),
+              Text(valueLabel),
+            ],
+          ),
+          Slider(
+            value: value,
+            divisions: 10,
+            label: valueLabel,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _customSoundTile(
+    BuildContext context,
+    AppLocalizations l10n,
+    GameSoundAction action,
+  ) {
+    final current = settings.settings;
+    final path = _customSoundPath(action);
+    final fileName = path.isEmpty
+        ? l10n.soundStandard
+        : path.split(RegExp(r'[/\\]')).last;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(_soundIcon(action), color: scheme.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_soundTitle(l10n, action)),
+                    Text(
+                      fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: current.sfxEnabled
+                    ? () => _previewAction(context, action)
+                    : null,
+                icon: const Icon(Icons.play_arrow, size: 18),
+                label: Text(l10n.previewSound),
+              ),
+              TextButton.icon(
+                onPressed: () => _chooseSound(context, action),
+                icon: const Icon(Icons.folder_open, size: 18),
+                label: Text(l10n.chooseSound),
+              ),
+              TextButton.icon(
+                onPressed: path.isEmpty
+                    ? null
+                    : () => _resetSound(context, action),
+                icon: const Icon(Icons.restore, size: 18),
+                label: Text(l10n.resetSound),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _themeSwatch(BuildContext context, String code) {
+    final scheme = Theme.of(context).colorScheme;
+    Decoration decoration;
+    switch (code) {
+      case 'light':
+        decoration = const BoxDecoration(color: Color(0xFFF1F5F8));
+      case 'gradient':
+        decoration = const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1B2F4B), Color(0xFF1F5D62)],
+          ),
+        );
+      default:
+        decoration = const BoxDecoration(color: Color(0xFF17232B));
+    }
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: scheme.outline),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(5),
+        child: DecoratedBox(decoration: decoration),
+      ),
+    );
+  }
+
+  Widget _backgroundPreview(
+    BuildContext context,
+    AppLocalizations l10n,
+    AppSettings current,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.backgroundPreview,
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 110,
+              width: double.infinity,
+              child: AppBackground(
+                settings: current,
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Container(
+                          width: 28,
+                          height: 28,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: pieceColors[i],
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            current.customBackgroundPath.isNotEmpty
+                ? l10n.backgroundCustom
+                : l10n.backgroundStandard,
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([settings, game]),
+      builder: (context, _) {
+        final l10n = AppLocalizations.of(context);
+        final current = settings.settings;
+        final scheme = Theme.of(context).colorScheme;
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            foregroundColor: scheme.onSurface,
+            systemOverlayStyle: AppVisuals.systemUiOverlayStyle(current),
+            title: Text(l10n.settings),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+            children: [
+              _sectionTitle(context, l10n.sectionGameFeel),
+              SwitchListTile(
+                secondary: Icon(
+                  Icons.vibration,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(l10n.settingsHaptics),
+                value: current.hapticsEnabled,
+                onChanged: (value) => settings.setHapticsEnabled(value),
+              ),
+              SwitchListTile(
+                secondary: Icon(
+                  Icons.animation,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(l10n.settingsAnimations),
+                value: current.animationsEnabled,
+                onChanged: (value) => settings.setAnimationsEnabled(value),
+              ),
+              SwitchListTile(
+                secondary: Icon(
+                  Icons.highlight_alt,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(l10n.settingsPreviewLines),
+                value: current.previewLinesEnabled,
+                onChanged: (value) => settings.setPreviewLinesEnabled(value),
+              ),
+              _sectionTitle(context, l10n.sectionSound),
+              SwitchListTile(
+                secondary: Icon(
+                  Icons.volume_up_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(l10n.settingsSfx),
+                value: current.sfxEnabled,
+                onChanged: (value) => settings.setSfxEnabled(value),
+              ),
+              _volumeSlider(
+                context,
+                title: l10n.settingsSfxVolume,
+                value: current.sfxVolume,
+                valueLabel: l10n.volumePercent(
+                  (current.sfxVolume * 100).round(),
+                ),
+                onChanged: (value) => settings.setSfxVolume(value),
+              ),
+              SwitchListTile(
+                secondary: Icon(
+                  Icons.music_note_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(l10n.settingsMusic),
+                value: current.musicEnabled,
+                onChanged: (value) => settings.setMusicEnabled(value),
+              ),
+              _volumeSlider(
+                context,
+                title: l10n.settingsMusicVolume,
+                value: current.musicVolume,
+                valueLabel: l10n.volumePercent(
+                  (current.musicVolume * 100).round(),
+                ),
+                onChanged: (value) => settings.setMusicVolume(value),
+              ),
+              _sectionTitle(context, l10n.sectionCustomSounds),
+              for (final action in GameSoundAction.values)
+                _customSoundTile(context, l10n, action),
+              _sectionTitle(context, l10n.sectionLanguage),
+              for (final code in AppSettings.supportedLocaleCodes)
+                ListTile(
+                  leading: Icon(
+                    code == current.localeCode
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    color: code == current.localeCode
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                  title: Text(_languageName(l10n, code)),
+                  selected: code == current.localeCode,
+                  onTap: () {
+                    _click();
+                    settings.setLocaleCode(code);
+                  },
+                ),
+              _sectionTitle(context, l10n.sectionAppearance),
+              for (final code in AppSettings.supportedThemeCodes)
+                ListTile(
+                  leading: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        code == current.themeCode
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        color: code == current.themeCode
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      _themeSwatch(context, code),
+                    ],
+                  ),
+                  title: Text(_themeName(l10n, code)),
+                  selected: code == current.themeCode,
+                  onTap: () => _selectTheme(context, code),
+                ),
+              _backgroundPreview(context, l10n, current),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _chooseBackground(context),
+                      icon: const Icon(Icons.image_outlined),
+                      label: Text(l10n.chooseBackground),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: current.customBackgroundPath.isEmpty
+                          ? null
+                          : () => _removeBackground(context),
+                      icon: const Icon(Icons.hide_image_outlined),
+                      label: Text(l10n.removeBackground),
+                    ),
+                  ],
+                ),
+              ),
+              _sectionTitle(context, l10n.sectionDifficulty),
+              for (final code in AppSettings.supportedAdaptiveDifficulties)
+                ListTile(
+                  leading: Icon(
+                    code == current.adaptiveDifficulty
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    color: code == current.adaptiveDifficulty
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                  title: Text(_difficultyName(l10n, code)),
+                  selected: code == current.adaptiveDifficulty,
+                  onTap: () {
+                    _click();
+                    settings.setAdaptiveDifficulty(code);
+                  },
+                ),
+              _sectionTitle(context, l10n.sectionData),
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline,
+                  color: scheme.error,
+                ),
+                title: Text(
+                  l10n.resetBest,
+                  style: TextStyle(color: scheme.error),
+                ),
+                subtitle: Text(l10n.bestValue(game.best)),
+                onTap: () => _confirmReset(context),
+              ),
+              _sectionTitle(context, l10n.sectionAbout),
+              ListTile(
+                leading: Icon(
+                  Icons.info_outline,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(l10n.versionLabel(appVersion)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

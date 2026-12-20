@@ -1,0 +1,401 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import 'best_score_store.dart';
+import 'difficulty_adjuster.dart';
+import 'game_config.dart';
+import 'game_snapshot.dart';
+import 'models.dart';
+import 'piece_catalog.dart';
+import 'piece_generator.dart';
+import 'scoring.dart';
+
+/// Drag preview for a candidate anchor.
+class PlacementPreview {
+  final bool valid;
+  final int anchorRow;
+  final int anchorCol;
+
+  /// Absolute cells the piece would occupy (may be off-board when [valid] is false).
+  final Set<Cell> cells;
+
+  /// Full rows/columns that would clear (only computed when [valid]).
+  final Set<int> rowsToClear;
+  final Set<int> colsToClear;
+
+  const PlacementPreview({
+    required this.valid,
+    required this.anchorRow,
+    required this.anchorCol,
+    required this.cells,
+    this.rowsToClear = const {},
+    this.colsToClear = const {},
+  });
+
+  int get linesToClear => rowsToClear.length + colsToClear.length;
+}
+
+class GameController extends ChangeNotifier {
+  static const _n = GameConfig.boardSize;
+  static const _colorCount = 6;
+
+  final BestScoreStore? store;
+  final GameSnapshotStore? gameStore;
+  final Random _rng;
+  final PieceGenerator _generator;
+  final DifficultyAdjuster adjuster = DifficultyAdjuster();
+
+  /// 64 cells, row-major; -1 = empty, otherwise a cosmetic color index.
+  List<int> board = List.filled(_n * _n, -1);
+
+  /// Three tray slots; null = already placed.
+  List<TrayPiece?> tray = [null, null, null];
+
+  int score = 0;
+  int best = 0;
+  int streak = 0;
+  int dealtHandIndex = 0;
+  bool gameOver = false;
+  bool hasActiveRun = false;
+  bool hasSavedGame = false;
+
+  int elapsedSeconds = 0;
+  int linesCleared = 0;
+  int maxCombo = 0;
+  int piecesPlaced = 0;
+
+  /// Last placement feedback for the score popup.
+  int lastGained = 0;
+  int lastMultiplier = 0;
+  int lastLines = 0;
+
+  /// Presentation-only state for animations (v2): bumped on each
+  /// successful placement / tray deal so widgets can key animations.
+  int placementSeq = 0;
+  int traySeq = 0;
+  Set<Cell> lastPlacedCells = const {};
+  Set<int> lastClearedRows = const {};
+  Set<int> lastClearedCols = const {};
+
+  GameController({this.store, this.gameStore, Random? rng})
+    : _rng = rng ?? Random.secure(),
+      _generator = PieceGenerator(rng ?? Random.secure()) {
+    _dealTray();
+  }
+
+  void setDifficultyLevel(AdaptiveDifficulty level) {
+    adjuster.setLevel(level);
+  }
+
+  void tickSecond() {
+    if (gameOver || !hasActiveRun) return;
+    elapsedSeconds++;
+    notifyListeners();
+  }
+
+  GameSnapshot _toSnapshot() {
+    return GameSnapshot(
+      board: List<int>.from(board),
+      tray: [
+        for (final piece in tray)
+          piece == null
+              ? null
+              : SavedTrayPiece(piece.def.id, piece.colorIndex),
+      ],
+      score: score,
+      streak: streak,
+      dealtHandIndex: dealtHandIndex,
+      formShift: adjuster.formShift,
+      struggle: adjuster.struggle,
+      windowPlacements: adjuster.windowPlacements,
+      windowLines: adjuster.windowLines,
+      elapsedSeconds: elapsedSeconds,
+      linesCleared: linesCleared,
+      maxCombo: maxCombo,
+      piecesPlaced: piecesPlaced,
+    );
+  }
+
+  void _restoreSnapshot(GameSnapshot snapshot) {
+    if (snapshot.board.length != _n * _n || snapshot.tray.length != 3) {
+      throw const FormatException('Invalid saved game size');
+    }
+    board = List<int>.from(snapshot.board);
+    tray = [
+      for (final saved in snapshot.tray)
+        saved == null
+            ? null
+            : TrayPiece(PieceCatalog.byId(saved.defId), saved.colorIndex),
+    ];
+    if (tray.every((p) => p == null)) {
+      throw const FormatException('Saved tray has no pieces');
+    }
+    score = snapshot.score;
+    streak = snapshot.streak;
+    dealtHandIndex = snapshot.dealtHandIndex;
+    elapsedSeconds = snapshot.elapsedSeconds;
+    linesCleared = snapshot.linesCleared;
+    maxCombo = snapshot.maxCombo;
+    piecesPlaced = snapshot.piecesPlaced;
+    lastGained = 0;
+    lastMultiplier = 0;
+    lastLines = 0;
+    lastPlacedCells = const {};
+    lastClearedRows = const {};
+    lastClearedCols = const {};
+    gameOver = false;
+    adjuster.restore(
+      formShift: snapshot.formShift,
+      struggle: snapshot.struggle,
+      windowPlacements: snapshot.windowPlacements,
+      windowLines: snapshot.windowLines,
+    );
+  }
+
+  Future<bool> loadSavedGame() async {
+    final snapshot = await gameStore?.load();
+    if (snapshot == null) return false;
+    try {
+      _restoreSnapshot(snapshot);
+      _checkGameOver();
+      if (gameOver) {
+        await _clearStore();
+        hasActiveRun = false;
+        hasSavedGame = false;
+        return false;
+      }
+    } catch (_) {
+      await _clearStore();
+      hasActiveRun = false;
+      hasSavedGame = false;
+      return false;
+    }
+    hasActiveRun = true;
+    hasSavedGame = true;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> saveCurrentGame() async {
+    if (!hasActiveRun || gameOver) {
+      await clearSavedGame();
+      return;
+    }
+    final snapshot = _toSnapshot();
+    hasSavedGame = true;
+    notifyListeners();
+    try {
+      await gameStore?.save(snapshot);
+    } catch (_) {
+      // A storage failure must not interrupt gameplay.
+    }
+  }
+
+  Future<void> clearSavedGame() async {
+    final changed = hasSavedGame;
+    hasSavedGame = false;
+    if (changed) notifyListeners();
+    await _clearStore();
+  }
+
+  Future<void> _clearStore() async {
+    try {
+      await gameStore?.clear();
+    } catch (_) {
+      // Ignore storage clear errors.
+    }
+  }
+
+  Future<void> newGame() async {
+    restart();
+    await _clearStore();
+  }
+
+  Future<void> loadBest() async {
+    final loaded = await store?.load() ?? 0;
+    if (loaded > best) best = loaded;
+    notifyListeners();
+  }
+
+  Future<void> resetBest() async {
+    await store?.clear();
+    best = 0;
+    notifyListeners();
+  }
+
+  double get occupancy => board.where((v) => v != -1).length / (_n * _n);
+
+  bool canPlace(PieceDef def, int anchorRow, int anchorCol) {
+    for (final (dr, dc) in def.cells) {
+      final r = anchorRow + dr;
+      final c = anchorCol + dc;
+      if (r < 0 || r >= _n || c < 0 || c >= _n) return false;
+      if (board[r * _n + c] != -1) return false;
+    }
+    return true;
+  }
+
+  bool isPlayable(PieceDef def) {
+    for (var r = 0; r < _n; r++) {
+      for (var c = 0; c < _n; c++) {
+        if (canPlace(def, r, c)) return true;
+      }
+    }
+    return false;
+  }
+
+  bool isTrayPlayable(int slot) {
+    final piece = tray[slot];
+    return piece != null && isPlayable(piece.def);
+  }
+
+  PlacementPreview previewAt(int slot, int anchorRow, int anchorCol) {
+    final piece = tray[slot];
+    if (piece == null) {
+      return PlacementPreview(
+        valid: false,
+        anchorRow: anchorRow,
+        anchorCol: anchorCol,
+        cells: const {},
+      );
+    }
+    final cells = piece.def.cells
+        .map((cell) => (anchorRow + cell.$1, anchorCol + cell.$2))
+        .toSet();
+    final valid = canPlace(piece.def, anchorRow, anchorCol);
+    if (!valid) {
+      return PlacementPreview(
+        valid: false,
+        anchorRow: anchorRow,
+        anchorCol: anchorCol,
+        cells: cells,
+      );
+    }
+    final rows = <int>{};
+    final cols = <int>{};
+    bool filled(int r, int c) =>
+        cells.contains((r, c)) || board[r * _n + c] != -1;
+    for (var r = 0; r < _n; r++) {
+      if (List.generate(_n, (c) => filled(r, c)).every((v) => v)) rows.add(r);
+    }
+    for (var c = 0; c < _n; c++) {
+      if (List.generate(_n, (r) => filled(r, c)).every((v) => v)) cols.add(c);
+    }
+    return PlacementPreview(
+      valid: true,
+      anchorRow: anchorRow,
+      anchorCol: anchorCol,
+      cells: cells,
+      rowsToClear: rows,
+      colsToClear: cols,
+    );
+  }
+
+  /// Places tray [slot] at the anchor. Returns false (no state change) if invalid.
+  bool place(int slot, int anchorRow, int anchorCol) {
+    if (gameOver) return false;
+    final piece = tray[slot];
+    if (piece == null) return false;
+    final preview = previewAt(slot, anchorRow, anchorCol);
+    if (!preview.valid) return false;
+
+    for (final (r, c) in preview.cells) {
+      board[r * _n + c] = piece.colorIndex;
+    }
+    tray[slot] = null;
+    placementSeq++;
+    lastPlacedCells = preview.cells;
+    lastClearedRows = preview.rowsToClear;
+    lastClearedCols = preview.colsToClear;
+
+    final lines = preview.linesToClear;
+    if (lines > 0) {
+      for (var r = 0; r < _n; r++) {
+        for (var c = 0; c < _n; c++) {
+          if (preview.rowsToClear.contains(r) ||
+              preview.colsToClear.contains(c)) {
+            board[r * _n + c] = -1;
+          }
+        }
+      }
+    }
+
+    final result = Scoring.score(
+      cells: piece.def.cellCount,
+      lines: lines,
+      streakBefore: streak,
+    );
+    streak = result.newStreak;
+    lastGained = result.gained;
+    lastMultiplier = result.multiplier;
+    lastLines = lines;
+    score += result.gained;
+    piecesPlaced++;
+    linesCleared += lines;
+    if (result.multiplier > maxCombo) maxCombo = result.multiplier;
+    if (score > best) {
+      best = score;
+      store?.save(best);
+    }
+
+    adjuster.recordPlacement(linesCleared: lines, occupancy: occupancy);
+
+    if (tray.every((p) => p == null)) {
+      _dealTray();
+    }
+    _checkGameOver();
+    if (gameOver) {
+      hasActiveRun = false;
+      hasSavedGame = false;
+      unawaited(_clearStore());
+    }
+    notifyListeners();
+    return true;
+  }
+
+  void restart() {
+    board = List.filled(_n * _n, -1);
+    tray = [null, null, null];
+    score = 0;
+    streak = 0;
+    dealtHandIndex = 0;
+    elapsedSeconds = 0;
+    linesCleared = 0;
+    maxCombo = 0;
+    piecesPlaced = 0;
+    lastGained = 0;
+    lastMultiplier = 0;
+    lastLines = 0;
+    lastPlacedCells = const {};
+    lastClearedRows = const {};
+    lastClearedCols = const {};
+    gameOver = false;
+    hasActiveRun = true;
+    hasSavedGame = false;
+    adjuster.reset();
+    _dealTray();
+    _checkGameOver();
+    notifyListeners();
+  }
+
+  void _dealTray() {
+    final defs = _generator.dealTray(
+      probs: adjuster.probabilitiesFor(score),
+      dealtHandIndex: dealtHandIndex++,
+    );
+    tray = defs
+        .map<TrayPiece?>((def) => TrayPiece(def, _rng.nextInt(_colorCount)))
+        .toList();
+    traySeq++;
+  }
+
+  /// Strict rule (spec §6): run ends iff no remaining piece fits anywhere.
+  void _checkGameOver() {
+    final anyPlayable = tray.whereType<TrayPiece>().any(
+      (p) => isPlayable(p.def),
+    );
+    gameOver = !anyPlayable;
+  }
+}

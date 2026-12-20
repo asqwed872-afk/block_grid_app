@@ -1,0 +1,240 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'audio/audioplayers_game_audio.dart';
+import 'audio/game_audio.dart';
+import 'game/best_score_store.dart';
+import 'game/difficulty_adjuster.dart';
+import 'game/game_controller.dart';
+import 'game/game_snapshot.dart';
+import 'game/settings_controller.dart';
+import 'game/settings_store.dart';
+import 'l10n/app_localizations.dart';
+import 'ui/app_background.dart';
+import 'ui/game_screen.dart';
+import 'ui/menu_screen.dart';
+import 'ui/settings_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+
+  final controller = GameController(
+    store: SharedPrefsBestScoreStore(),
+    gameStore: SharedPrefsGameSnapshotStore(),
+    rng: Random.secure(),
+  );
+  final settings = AppSettingsController(store: SharedPrefsSettingsStore());
+  await Future.wait([settings.load(), controller.loadBest()]);
+  await controller.loadSavedGame();
+  controller.setDifficultyLevel(_parseDifficulty(settings.adaptiveDifficulty));
+  final audio = AssetGameAudio();
+  await audio.applySettings(settings.settings);
+
+  runApp(
+    BlockGridApp(controller: controller, settings: settings, audio: audio),
+  );
+}
+
+class BlockGridApp extends StatefulWidget {
+  final GameController controller;
+  final AppSettingsController settings;
+  final GameAudio audio;
+
+  const BlockGridApp({
+    super.key,
+    required this.controller,
+    required this.settings,
+    this.audio = const NoopGameAudio(),
+  });
+
+  @override
+  State<BlockGridApp> createState() => _BlockGridAppState();
+}
+
+class _BlockGridAppState extends State<BlockGridApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.settings.addListener(_syncAudio);
+    unawaited(widget.audio.applySettings(widget.settings.settings));
+  }
+
+  void _syncAudio() {
+    final current = widget.settings.settings;
+    SystemChrome.setSystemUIOverlayStyle(
+      AppVisuals.systemUiOverlayStyle(current),
+    );
+    unawaited(widget.audio.applySettings(current));
+  }
+
+  @override
+  void didUpdateWidget(covariant BlockGridApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings != widget.settings) {
+      oldWidget.settings.removeListener(_syncAudio);
+      widget.settings.addListener(_syncAudio);
+    }
+    if (oldWidget.audio != widget.audio) {
+      unawaited(widget.audio.applySettings(widget.settings.settings));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        unawaited(widget.controller.saveCurrentGame());
+        unawaited(widget.settings.persist());
+        unawaited(widget.audio.pauseMusic());
+      case AppLifecycleState.resumed:
+        unawaited(widget.audio.resumeMusic());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.settings.removeListener(_syncAudio);
+    unawaited(widget.audio.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.settings,
+      builder: (context, _) {
+        final current = widget.settings.settings;
+        return MaterialApp(
+          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: widget.settings.locale,
+          debugShowCheckedModeBanner: false,
+          theme: AppVisuals.themeFor(current),
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppVisuals.systemUiOverlayStyle(current),
+            child: AppBackground(
+              settings: current,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+          home: AppRoot(
+            controller: widget.controller,
+            settings: widget.settings,
+            audio: widget.audio,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Menu <-> game navigation. Starting from the menu starts a new run.
+class AppRoot extends StatefulWidget {
+  final GameController controller;
+  final AppSettingsController settings;
+  final GameAudio audio;
+
+  const AppRoot({
+    super.key,
+    required this.controller,
+    required this.settings,
+    this.audio = const NoopGameAudio(),
+  });
+
+  @override
+  State<AppRoot> createState() => _AppRootState();
+}
+
+AdaptiveDifficulty _parseDifficulty(String code) => AdaptiveDifficulty.values
+    .firstWhere((level) => level.name == code, orElse: () => AdaptiveDifficulty.off);
+
+class _AppRootState extends State<AppRoot> {
+  bool _inMenu = true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.settings.addListener(_syncDifficulty);
+    _syncDifficulty();
+  }
+
+  @override
+  void didUpdateWidget(covariant AppRoot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings != widget.settings) {
+      oldWidget.settings.removeListener(_syncDifficulty);
+      widget.settings.addListener(_syncDifficulty);
+    }
+    _syncDifficulty();
+  }
+
+  @override
+  void dispose() {
+    widget.settings.removeListener(_syncDifficulty);
+    super.dispose();
+  }
+
+  void _syncDifficulty() {
+    widget.controller.setDifficultyLevel(
+      _parseDifficulty(widget.settings.adaptiveDifficulty),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([widget.controller, widget.settings]),
+      builder: (context, _) {
+        if (_inMenu) {
+          return MenuScreen(
+            best: widget.controller.best,
+            audio: widget.audio,
+            sfxEnabled: widget.settings.sfxEnabled,
+            hasSavedGame: widget.controller.hasSavedGame,
+            onContinue: widget.controller.hasSavedGame
+                ? () => setState(() => _inMenu = false)
+                : null,
+            onPlay: () {
+              unawaited(widget.controller.newGame());
+              setState(() => _inMenu = false);
+            },
+            onSettings: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SettingsScreen(
+                    game: widget.controller,
+                    settings: widget.settings,
+                    audio: widget.audio,
+                  ),
+                ),
+              );
+            },
+          );
+        }
+        return GameScreen(
+          controller: widget.controller,
+          settings: widget.settings,
+          audio: widget.audio,
+          onMenu: () {
+            unawaited(widget.controller.saveCurrentGame());
+            setState(() => _inMenu = true);
+          },
+        );
+      },
+    );
+  }
+}

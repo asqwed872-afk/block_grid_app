@@ -1,0 +1,140 @@
+import 'package:block_grid_app/game/game_controller.dart';
+import 'package:block_grid_app/ui/board_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Color _colorOf(WidgetTester tester, Key key) {
+  final box = tester.widget<DecoratedBox>(
+    find.descendant(of: find.byKey(key), matching: find.byType(DecoratedBox)),
+  );
+  return (box.decoration as BoxDecoration).color!;
+}
+
+void main() {
+  testWidgets('preview highlights entire would-clear row and column', (
+    tester,
+  ) async {
+    // Row 1 missing (1,0), column 0 missing (1,0): placing one cell clears both.
+    final board = List.filled(64, -1);
+    for (var c = 1; c < 8; c++) {
+      board[1 * 8 + c] = 1;
+    }
+    for (var r = 0; r < 8; r++) {
+      if (r != 1) board[r * 8] = 2;
+    }
+    const preview = PlacementPreview(
+      valid: true,
+      anchorRow: 1,
+      anchorCol: 0,
+      cells: {(1, 0)},
+      rowsToClear: {1},
+      colsToClear: {0},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BoardView(board: board, size: 320, preview: preview),
+        ),
+      ),
+    );
+
+    for (var c = 0; c < 8; c++) {
+      expect(
+        find.byKey(ValueKey('preview-line-1-$c')),
+        findsOneWidget,
+        reason: 'row 1 cell $c highlighted',
+      );
+    }
+    for (var r = 0; r < 8; r++) {
+      expect(
+        find.byKey(ValueKey('preview-line-$r-0')),
+        findsOneWidget,
+        reason: 'column 0 cell $r highlighted',
+      );
+    }
+    expect(find.byKey(const ValueKey('preview-line-2-3')), findsNothing);
+
+    final lineColor = _colorOf(tester, const ValueKey('preview-line-1-3'));
+    final pieceColor = _colorOf(tester, const ValueKey('preview-piece-1-0'));
+    expect(pieceColor.a, greaterThan(lineColor.a));
+  });
+
+  testWidgets('disabled line preview keeps piece validity preview', (
+    tester,
+  ) async {
+    final board = List.filled(64, -1);
+    const preview = PlacementPreview(
+      valid: true,
+      anchorRow: 1,
+      anchorCol: 0,
+      cells: {(1, 0)},
+      rowsToClear: {1},
+      colsToClear: {0},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BoardView(
+            board: board,
+            size: 320,
+            preview: preview,
+            previewLinesEnabled: false,
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('preview-line-1-3')), findsNothing);
+    expect(find.byKey(const ValueKey('preview-line-2-0')), findsNothing);
+    expect(find.byKey(const ValueKey('preview-piece-1-0')), findsOneWidget);
+    expect(
+      _colorOf(tester, const ValueKey('preview-piece-1-0')),
+      const Color(0xFFFFF59D),
+    );
+  });
+
+  testWidgets('disabled animations renders static cells without tweens', (
+    tester,
+  ) async {
+    final board = List.filled(64, -1);
+    board[8] = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BoardView(
+            board: board,
+            size: 320,
+            preview: null,
+            placedCells: const {(1, 0)},
+            clearedRows: const {1},
+            clearedCols: const {0},
+            animationsEnabled: false,
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.byWidgetPredicate((w) => w is TweenAnimationBuilder),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('clear-0-1-4')), findsNothing);
+  });
+
+  testWidgets('invalid preview shows no line highlight', (tester) async {
+    final board = List.filled(64, -1);
+    const preview = PlacementPreview(
+      valid: false,
+      anchorRow: 0,
+      anchorCol: 0,
+      cells: {(0, 0)},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BoardView(board: board, size: 320, preview: preview),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('preview-line-0-0')), findsNothing);
+    expect(find.byKey(const ValueKey('preview-piece-0-0')), findsOneWidget);
+  });
+}

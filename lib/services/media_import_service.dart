@@ -1,0 +1,209 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
+
+enum MediaImportError { tooLarge, unsupportedFormat, invalidFile }
+
+class MediaImportException implements Exception {
+  final MediaImportError error;
+  const MediaImportException(this.error);
+}
+
+class MediaImportService {
+  static const maxAudioBytes = 5 * 1024 * 1024;
+  static const maxImageBytes = 10 * 1024 * 1024;
+  static const maxBackgroundDimension = 1600;
+  static const maxBackgroundPixels = 40 * 1000 * 1000;
+
+  static const List<String> audioExtensions = ['mp3', 'wav', 'ogg', 'm4a'];
+  static const List<String> imageExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+
+  const MediaImportService();
+
+  static bool hasValidAudioHeader(Uint8List bytes, String extension) {
+    final ext = extension.toLowerCase();
+    if (bytes.isEmpty) return false;
+    switch (ext) {
+      case 'wav':
+        return bytes.length >= 12 &&
+            String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+            String.fromCharCodes(bytes.sublist(8, 12)) == 'WAVE';
+      case 'ogg':
+        return bytes.length >= 4 &&
+            String.fromCharCodes(bytes.sublist(0, 4)) == 'OggS';
+      case 'm4a':
+        return bytes.length >= 12 &&
+            String.fromCharCodes(bytes.sublist(4, 8)) == 'ftyp';
+      case 'mp3':
+        if (bytes.length >= 3 &&
+            String.fromCharCodes(bytes.sublist(0, 3)) == 'ID3') {
+          return true;
+        }
+        return bytes.length >= 2 &&
+            bytes[0] == 0xFF &&
+            (bytes[1] & 0xE0) == 0xE0;
+      default:
+        return false;
+    }
+  }
+
+  static Uint8List prepareBackgroundBytes(Uint8List bytes) {
+    if (bytes.isEmpty || bytes.length > maxImageBytes) {
+      throw MediaImportException(
+        bytes.length > maxImageBytes
+            ? MediaImportError.tooLarge
+            : MediaImportError.invalidFile,
+      );
+    }
+    img.Image? decoded;
+    try {
+      final decoder = img.findDecoderForData(bytes);
+      if (decoder == null) {
+        throw const MediaImportException(MediaImportError.invalidFile);
+      }
+      final info = decoder.startDecode(bytes);
+      if (info == null || info.width <= 0 || info.height <= 0) {
+        throw const MediaImportException(MediaImportError.invalidFile);
+      }
+      if (info.width * info.height > maxBackgroundPixels) {
+        throw const MediaImportException(MediaImportError.tooLarge);
+      }
+      decoded = decoder.decode(bytes, frame: 0);
+    } on MediaImportException {
+      rethrow;
+    } catch (_) {
+      decoded = null;
+    }
+    if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
+      throw const MediaImportException(MediaImportError.invalidFile);
+    }
+    img.Image output = decoded;
+    final maxSide = decoded.width > decoded.height
+        ? decoded.width
+        : decoded.height;
+    if (maxSide > maxBackgroundDimension) {
+      if (decoded.width >= decoded.height) {
+        output = img.copyResize(
+          decoded,
+          width: maxBackgroundDimension,
+          interpolation: img.Interpolation.average,
+        );
+      } else {
+        output = img.copyResize(
+          decoded,
+          height: maxBackgroundDimension,
+          interpolation: img.Interpolation.average,
+        );
+      }
+    }
+    try {
+      return img.encodeJpg(output, quality: 82);
+    } catch (_) {
+      throw const MediaImportException(MediaImportError.invalidFile);
+    }
+  }
+
+  Future<Directory> _ownedDirectory(String name) async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory(
+      '${docs.path}${Platform.pathSeparator}$name',
+    );
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<String?> pickAndImportSound(String actionKey) async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: audioExtensions,
+    );
+    if (picked == null) return null;
+    final sourcePath = picked.path;
+    if (sourcePath == null) {
+      throw const MediaImportException(MediaImportError.invalidFile);
+    }
+    final source = File(sourcePath);
+    final size = await source.length();
+    if (size > maxAudioBytes) {
+      throw const MediaImportException(MediaImportError.tooLarge);
+    }
+    if (size == 0) {
+      throw const MediaImportException(MediaImportError.invalidFile);
+    }
+    final ext = (picked.extension ??
+            sourcePath.split('.').last)
+        .toLowerCase();
+    if (!audioExtensions.contains(ext)) {
+      throw const MediaImportException(MediaImportError.unsupportedFormat);
+    }
+    final bytes = await source.readAsBytes();
+    if (!hasValidAudioHeader(bytes, ext)) {
+      throw const MediaImportException(MediaImportError.unsupportedFormat);
+    }
+    final dir = await _ownedDirectory('custom_sounds');
+    final target = File(
+      '${dir.path}${Platform.pathSeparator}'
+      '${actionKey}_${DateTime.now().microsecondsSinceEpoch}.$ext',
+    );
+    await target.writeAsBytes(bytes, flush: true);
+    return target.path;
+  }
+
+  Future<String?> pickAndImportBackground() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: imageExtensions,
+    );
+    if (picked == null) return null;
+    final sourcePath = picked.path;
+    if (sourcePath == null) {
+      throw const MediaImportException(MediaImportError.invalidFile);
+    }
+    final source = File(sourcePath);
+    final size = await source.length();
+    if (size > maxImageBytes) {
+      throw const MediaImportException(MediaImportError.tooLarge);
+    }
+    final ext = (picked.extension ??
+            sourcePath.split('.').last)
+        .toLowerCase();
+    if (!imageExtensions.contains(ext)) {
+      throw const MediaImportException(MediaImportError.unsupportedFormat);
+    }
+    final bytes = await source.readAsBytes();
+    final jpg = prepareBackgroundBytes(bytes);
+    final dir = await _ownedDirectory('backgrounds');
+    final target = File(
+      '${dir.path}${Platform.pathSeparator}'
+      'background_${DateTime.now().microsecondsSinceEpoch}.jpg',
+    );
+    await target.writeAsBytes(jpg, flush: true);
+    return target.path;
+  }
+
+  Future<void> deleteOwnedCopy(String path) async {
+    if (path.isEmpty) return;
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final root = docs.path
+          .replaceAll('\\', '/')
+          .replaceAll(RegExp(r'/+$'), '');
+      final normalized = File(path).absolute.path.replaceAll('\\', '/');
+      if (normalized.split('/').contains('..')) return;
+      if (!normalized.toLowerCase().startsWith('${root.toLowerCase()}/')) {
+        return;
+      }
+      final file = File(path);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {
+      // Best effort cleanup only.
+    }
+  }
+}

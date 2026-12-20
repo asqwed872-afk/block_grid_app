@@ -1,0 +1,254 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Spanish Castilian (`es`).
+class AppLocalizationsEs extends AppLocalizations {
+  AppLocalizationsEs([String locale = 'es']) : super(locale);
+
+  @override
+  String get appTitle => 'Cuadrícula de bloques';
+
+  @override
+  String get play => 'Jugar';
+
+  @override
+  String get score => 'Puntuación';
+
+  @override
+  String get best => 'Récord';
+
+  @override
+  String get restart => 'Reiniciar';
+
+  @override
+  String get supportAuthor => 'Apoyar al autor';
+
+  @override
+  String get supportError => 'No se pudo abrir la página de apoyo';
+
+  @override
+  String get gameOver => 'Fin del juego';
+
+  @override
+  String get playAgain => 'Jugar de nuevo';
+
+  @override
+  String get backToMenu => 'Menú';
+
+  @override
+  String scoreValue(int score) {
+    return 'Puntuación: $score';
+  }
+
+  @override
+  String bestValue(int best) {
+    return 'Récord: $best';
+  }
+
+  @override
+  String comboLabel(int count) {
+    return 'Combo ×$count';
+  }
+
+  @override
+  String get settings => 'Ajustes';
+
+  @override
+  String get sectionGameFeel => 'Sensaciones de juego';
+
+  @override
+  String get settingsHaptics => 'Vibración';
+
+  @override
+  String get settingsAnimations => 'Animaciones';
+
+  @override
+  String get settingsPreviewLines => 'Resaltado de líneas';
+
+  @override
+  String get sectionLanguage => 'Idioma';
+
+  @override
+  String get languageSystem => 'Sistema';
+
+  @override
+  String get languageRussian => 'Русский';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get languagePortugueseBr => 'Português (Brasil)';
+
+  @override
+  String get languageGerman => 'Deutsch';
+
+  @override
+  String get languageFrench => 'Français';
+
+  @override
+  String get sectionData => 'Datos';
+
+  @override
+  String get resetBest => 'Restablecer récord';
+
+  @override
+  String get resetBestTitle => '¿Restablecer el récord?';
+
+  @override
+  String get resetBestBody =>
+      'Tu mejor puntuación se borrará de forma permanente. Los ajustes no cambiarán.';
+
+  @override
+  String get cancel => 'Cancelar';
+
+  @override
+  String get reset => 'Restablecer';
+
+  @override
+  String get sectionAbout => 'Acerca de';
+
+  @override
+  String versionLabel(String version) {
+    return 'Versión $version';
+  }
+
+  @override
+  String get sectionSound => 'Sonido';
+
+  @override
+  String get settingsSfx => 'Efectos de sonido';
+
+  @override
+  String get settingsSfxVolume => 'Volumen de efectos';
+
+  @override
+  String get settingsMusic => 'Música';
+
+  @override
+  String get settingsMusicVolume => 'Volumen de música';
+
+  @override
+  String volumePercent(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get sectionCustomSounds => 'Sonidos personalizados';
+
+  @override
+  String get soundPlace => 'Colocación de bloque';
+
+  @override
+  String get soundClear => 'Limpieza de línea';
+
+  @override
+  String get soundLose => 'Fin del juego';
+
+  @override
+  String get soundStandard => 'Estándar';
+
+  @override
+  String get previewSound => 'Escuchar';
+
+  @override
+  String get chooseSound => 'Elegir archivo';
+
+  @override
+  String get resetSound => 'Restablecer al estándar';
+
+  @override
+  String get customSoundError =>
+      'No se pudo reproducir este sonido. Se restauró el sonido estándar.';
+
+  @override
+  String get audioTooLargeError =>
+      'El archivo de audio es demasiado grande (máx. 5 MB).';
+
+  @override
+  String get audioUnsupportedError =>
+      'Archivo de audio no compatible o dañado. Usa MP3, WAV, OGG o M4A.';
+
+  @override
+  String get sectionAppearance => 'Apariencia';
+
+  @override
+  String get themeDark => 'Oscuro';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get themeGradient => 'Degradado';
+
+  @override
+  String get backgroundPreview => 'Vista previa del fondo';
+
+  @override
+  String get backgroundCustom => 'Fondo personalizado';
+
+  @override
+  String get backgroundStandard => 'Fondo del tema integrado';
+
+  @override
+  String get chooseBackground => 'Elegir fondo';
+
+  @override
+  String get removeBackground => 'Quitar fondo personalizado';
+
+  @override
+  String get backgroundTooLargeError =>
+      'La imagen es demasiado grande (máx. 10 MB).';
+
+  @override
+  String get backgroundInvalidError =>
+      'No se pudo leer la imagen. Usa JPG, PNG o WebP.';
+
+  @override
+  String get resume => 'Continuar';
+
+  @override
+  String get runSummaryTitle => 'Resumen de la partida';
+
+  @override
+  String summaryLines(int count) {
+    return 'Líneas eliminadas: $count';
+  }
+
+  @override
+  String summaryMaxCombo(int count) {
+    return 'Combo máximo: ×$count';
+  }
+
+  @override
+  String summaryTime(String time) {
+    return 'Tiempo: $time';
+  }
+
+  @override
+  String summaryPieces(int count) {
+    return 'Piezas colocadas: $count';
+  }
+
+  @override
+  String get sectionDifficulty => 'Dificultad';
+
+  @override
+  String get difficultyOff => 'Desactivada';
+
+  @override
+  String get difficultyWeak => 'Suave';
+
+  @override
+  String get difficultyMedium => 'Media';
+
+  @override
+  String get difficultyStrong => 'Fuerte';
+}

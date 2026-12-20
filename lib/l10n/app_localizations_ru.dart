@@ -1,0 +1,253 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Russian (`ru`).
+class AppLocalizationsRu extends AppLocalizations {
+  AppLocalizationsRu([String locale = 'ru']) : super(locale);
+
+  @override
+  String get appTitle => 'Сетка блоков';
+
+  @override
+  String get play => 'Играть';
+
+  @override
+  String get score => 'Счёт';
+
+  @override
+  String get best => 'Рекорд';
+
+  @override
+  String get restart => 'Заново';
+
+  @override
+  String get supportAuthor => 'Поддержать автора';
+
+  @override
+  String get supportError => 'Не удалось открыть страницу поддержки';
+
+  @override
+  String get gameOver => 'Игра окончена';
+
+  @override
+  String get playAgain => 'Играть снова';
+
+  @override
+  String get backToMenu => 'В меню';
+
+  @override
+  String scoreValue(int score) {
+    return 'Счёт: $score';
+  }
+
+  @override
+  String bestValue(int best) {
+    return 'Рекорд: $best';
+  }
+
+  @override
+  String comboLabel(int count) {
+    return 'Комбо ×$count';
+  }
+
+  @override
+  String get settings => 'Настройки';
+
+  @override
+  String get sectionGameFeel => 'Игровые ощущения';
+
+  @override
+  String get settingsHaptics => 'Вибрация';
+
+  @override
+  String get settingsAnimations => 'Анимации';
+
+  @override
+  String get settingsPreviewLines => 'Подсветка линий';
+
+  @override
+  String get sectionLanguage => 'Язык';
+
+  @override
+  String get languageSystem => 'Системный';
+
+  @override
+  String get languageRussian => 'Русский';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get languagePortugueseBr => 'Português (Brasil)';
+
+  @override
+  String get languageGerman => 'Deutsch';
+
+  @override
+  String get languageFrench => 'Français';
+
+  @override
+  String get sectionData => 'Данные';
+
+  @override
+  String get resetBest => 'Сбросить рекорд';
+
+  @override
+  String get resetBestTitle => 'Сбросить рекорд?';
+
+  @override
+  String get resetBestBody =>
+      'Текущий рекорд будет удалён без возможности восстановления. Настройки останутся без изменений.';
+
+  @override
+  String get cancel => 'Отмена';
+
+  @override
+  String get reset => 'Сбросить';
+
+  @override
+  String get sectionAbout => 'О приложении';
+
+  @override
+  String versionLabel(String version) {
+    return 'Версия $version';
+  }
+
+  @override
+  String get sectionSound => 'Звук';
+
+  @override
+  String get settingsSfx => 'Звуковые эффекты';
+
+  @override
+  String get settingsSfxVolume => 'Громкость эффектов';
+
+  @override
+  String get settingsMusic => 'Музыка';
+
+  @override
+  String get settingsMusicVolume => 'Громкость музыки';
+
+  @override
+  String volumePercent(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get sectionCustomSounds => 'Свои звуки';
+
+  @override
+  String get soundPlace => 'Установка блока';
+
+  @override
+  String get soundClear => 'Очистка линии';
+
+  @override
+  String get soundLose => 'Конец игры';
+
+  @override
+  String get soundStandard => 'Стандартный';
+
+  @override
+  String get previewSound => 'Прослушать';
+
+  @override
+  String get chooseSound => 'Выбрать файл';
+
+  @override
+  String get resetSound => 'Сбросить к стандартному';
+
+  @override
+  String get customSoundError =>
+      'Не удалось воспроизвести этот звук. Возвращён стандартный звук.';
+
+  @override
+  String get audioTooLargeError => 'Аудиофайл слишком большой (максимум 5 МБ).';
+
+  @override
+  String get audioUnsupportedError =>
+      'Неподдерживаемый или повреждённый аудиофайл. Используйте MP3, WAV, OGG или M4A.';
+
+  @override
+  String get sectionAppearance => 'Оформление';
+
+  @override
+  String get themeDark => 'Тёмная';
+
+  @override
+  String get themeLight => 'Светлая';
+
+  @override
+  String get themeGradient => 'Градиент';
+
+  @override
+  String get backgroundPreview => 'Предпросмотр фона';
+
+  @override
+  String get backgroundCustom => 'Свой фон';
+
+  @override
+  String get backgroundStandard => 'Фон встроенной темы';
+
+  @override
+  String get chooseBackground => 'Выбрать фон';
+
+  @override
+  String get removeBackground => 'Убрать свой фон';
+
+  @override
+  String get backgroundTooLargeError =>
+      'Изображение слишком большое (максимум 10 МБ).';
+
+  @override
+  String get backgroundInvalidError =>
+      'Не удалось прочитать изображение. Используйте JPG, PNG или WebP.';
+
+  @override
+  String get resume => 'Продолжить';
+
+  @override
+  String get runSummaryTitle => 'Итоги забега';
+
+  @override
+  String summaryLines(int count) {
+    return 'Очищено линий: $count';
+  }
+
+  @override
+  String summaryMaxCombo(int count) {
+    return 'Макс. комбо: ×$count';
+  }
+
+  @override
+  String summaryTime(String time) {
+    return 'Время: $time';
+  }
+
+  @override
+  String summaryPieces(int count) {
+    return 'Поставлено фигур: $count';
+  }
+
+  @override
+  String get sectionDifficulty => 'Сложность';
+
+  @override
+  String get difficultyOff => 'Выкл.';
+
+  @override
+  String get difficultyWeak => 'Слабая';
+
+  @override
+  String get difficultyMedium => 'Средняя';
+
+  @override
+  String get difficultyStrong => 'Сильная';
+}

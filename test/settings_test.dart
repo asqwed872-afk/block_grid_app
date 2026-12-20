@@ -1,0 +1,894 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:block_grid_app/audio/game_audio.dart';
+import 'package:block_grid_app/game/best_score_store.dart';
+import 'package:block_grid_app/game/game_config.dart';
+import 'package:block_grid_app/game/game_controller.dart';
+import 'package:block_grid_app/game/models.dart';
+import 'package:block_grid_app/game/piece_catalog.dart';
+import 'package:block_grid_app/game/settings_controller.dart';
+import 'package:block_grid_app/game/settings_store.dart';
+import 'package:block_grid_app/main.dart';
+import 'package:block_grid_app/services/media_import_service.dart';
+import 'package:block_grid_app/ui/app_background.dart';
+import 'package:block_grid_app/ui/board_view.dart';
+import 'package:block_grid_app/ui/game_screen.dart';
+import 'package:block_grid_app/ui/menu_screen.dart';
+import 'package:block_grid_app/ui/settings_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_locale_helper.dart';
+
+class FakeSettingsStore implements SettingsStore {
+  AppSettings stored;
+  int saves = 0;
+  FakeSettingsStore([this.stored = const AppSettings()]);
+
+  @override
+  Future<AppSettings> load() async => stored;
+
+  @override
+  Future<void> save(AppSettings settings) async {
+    stored = settings;
+    saves++;
+  }
+}
+
+class FakeBestStore implements BestScoreStore {
+  int value;
+  bool cleared = false;
+  FakeBestStore(this.value);
+
+  @override
+  Future<int> load() async => value;
+
+  @override
+  Future<void> save(int v) async => value = v;
+
+  @override
+  Future<void> clear() async {
+    value = 0;
+    cleared = true;
+  }
+}
+
+class FakeGameAudio implements GameAudio {
+  final List<String> events = [];
+  AppSettings? lastSettings;
+  bool previewResult = true;
+  bool paused = false;
+  bool resumed = false;
+  bool disposed = false;
+
+  @override
+  Future<void> applySettings(AppSettings settings) async {
+    lastSettings = settings;
+  }
+
+  @override
+  Future<void> playPlace() async => events.add('place');
+
+  @override
+  Future<void> playClear() async => events.add('clear');
+
+  @override
+  Future<void> playCombo(int multiplier) async => events.add('combo:$multiplier');
+
+  @override
+  Future<void> playLose() async => events.add('lose');
+
+  @override
+  Future<void> playClick() async => events.add('click');
+
+  @override
+  Future<bool> previewAction(GameSoundAction action) async {
+    events.add('preview:${action.name}');
+    return previewResult;
+  }
+
+  @override
+  Future<bool> previewFile(String path, {double? volume}) async {
+    events.add(volume == 0 ? 'validateFile' : 'previewFile');
+    return previewResult;
+  }
+
+  @override
+  Future<void> pauseMusic() async {
+    paused = true;
+  }
+
+  @override
+  Future<void> resumeMusic() async {
+    resumed = true;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+  }
+}
+
+Future<void> _dragTrayPieceToAnchor(
+  WidgetTester tester,
+  GameController c, {
+  required int row,
+  required int col,
+}) async {
+  final boardBox = tester.renderObject<RenderBox>(find.byType(BoardView));
+  final boardTopLeft = boardBox.localToGlobal(Offset.zero);
+  final cell = boardBox.size.width / 8;
+  final target =
+      boardTopLeft + Offset(col * cell + cell / 2, row * cell + cell + 80);
+  final start = tester.getCenter(find.byType(PieceCells).first);
+  final gesture = await tester.startGesture(start);
+  await tester.pump(const Duration(milliseconds: 50));
+  await gesture.moveTo(Offset(start.dx, start.dy - 20));
+  await tester.pump(const Duration(milliseconds: 20));
+  await gesture.moveTo(target);
+  await tester.pump(const Duration(milliseconds: 20));
+  await gesture.up();
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(milliseconds: 1500));
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('settings store', () {
+    test('SharedPrefsSettingsStore loads defaults and persists values', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = SharedPrefsSettingsStore();
+      final defaults = await store.load();
+      expect(defaults.hapticsEnabled, isTrue);
+      expect(defaults.animationsEnabled, isTrue);
+      expect(defaults.previewLinesEnabled, isTrue);
+      expect(defaults.localeCode, 'system');
+      expect(defaults.sfxEnabled, isTrue);
+      expect(defaults.musicEnabled, isFalse);
+      expect(defaults.sfxVolume, AppSettings.defaultSfxVolume);
+      expect(defaults.musicVolume, AppSettings.defaultMusicVolume);
+      expect(defaults.themeCode, 'dark');
+      expect(defaults.customBackgroundPath, isEmpty);
+      expect(defaults.customPlaceSoundPath, isEmpty);
+      expect(defaults.customClearSoundPath, isEmpty);
+      expect(defaults.customLoseSoundPath, isEmpty);
+
+      const configured = AppSettings(
+        hapticsEnabled: false,
+        animationsEnabled: false,
+        previewLinesEnabled: false,
+        localeCode: 'de',
+        sfxEnabled: false,
+        musicEnabled: true,
+        sfxVolume: 0.25,
+        musicVolume: 0.75,
+        themeCode: 'gradient',
+        customBackgroundPath: '/data/bg.jpg',
+        customPlaceSoundPath: '/data/place.mp3',
+        customClearSoundPath: '/data/clear.wav',
+        customLoseSoundPath: '/data/lose.ogg',
+      );
+      await store.save(configured);
+      final loaded = await store.load();
+      expect(loaded, configured);
+
+      SharedPreferences.setMockInitialValues({
+        GameConfig.settingsLocaleKey: 'unknown',
+        GameConfig.settingsThemeKey: 'neon',
+        GameConfig.settingsSfxVolumeKey: 2.5,
+        GameConfig.settingsMusicVolumeKey: -1.0,
+      });
+      final sanitized = await store.load();
+      expect(sanitized.localeCode, 'system');
+      expect(sanitized.themeCode, 'dark');
+      expect(sanitized.sfxVolume, 1.0);
+      expect(sanitized.musicVolume, 0.0);
+    });
+
+    test('controller loads through fake store and persists changes', () async {
+      final store = FakeSettingsStore(
+        const AppSettings(
+          hapticsEnabled: false,
+          animationsEnabled: false,
+          previewLinesEnabled: false,
+          localeCode: 'es',
+        ),
+      );
+      final controller = AppSettingsController(store: store);
+      expect(controller.localeCode, 'system');
+      expect(controller.locale, isNull);
+      await controller.load();
+      expect(controller.hapticsEnabled, isFalse);
+      expect(controller.locale, const Locale('es'));
+
+      await controller.setHapticsEnabled(true);
+      await controller.setAnimationsEnabled(true);
+      await controller.setPreviewLinesEnabled(true);
+      await controller.setLocaleCode('pt_BR');
+      expect(store.saves, 4);
+      expect(store.stored.hapticsEnabled, isTrue);
+      expect(store.stored.animationsEnabled, isTrue);
+      expect(store.stored.previewLinesEnabled, isTrue);
+      expect(store.stored.localeCode, 'pt_BR');
+      expect(controller.locale, const Locale('pt', 'BR'));
+    });
+
+    test('controller persists sound, theme and custom paths', () async {
+      final store = FakeSettingsStore();
+      final controller = AppSettingsController(store: store);
+      await controller.load();
+
+      await controller.setSfxEnabled(false);
+      await controller.setMusicEnabled(true);
+      await controller.setSfxVolume(0.35);
+      await controller.setMusicVolume(1.7);
+      await controller.setCustomPlaceSoundPath('/data/p.mp3');
+      await controller.setCustomClearSoundPath('/data/c.wav');
+      await controller.setCustomLoseSoundPath('/data/l.ogg');
+      await controller.setCustomBackgroundPath('/data/bg.jpg');
+      await controller.selectTheme('light');
+
+      expect(controller.sfxEnabled, isFalse);
+      expect(controller.musicEnabled, isTrue);
+      expect(controller.sfxVolume, closeTo(0.35, 1e-9));
+      expect(controller.musicVolume, 1.0);
+      expect(controller.themeCode, 'light');
+      expect(controller.customBackgroundPath, isEmpty);
+      expect(controller.customPlaceSoundPath, '/data/p.mp3');
+      expect(controller.customClearSoundPath, '/data/c.wav');
+      expect(controller.customLoseSoundPath, '/data/l.ogg');
+      expect(controller.localeCode, 'system');
+      expect(store.stored, controller.settings);
+      expect(store.stored.themeCode, 'light');
+      expect(store.stored.customPlaceSoundPath, '/data/p.mp3');
+    });
+
+    test('controller clears missing custom paths on load and persists', () async {
+      final store = FakeSettingsStore(
+        const AppSettings(
+          sfxEnabled: false,
+          musicEnabled: true,
+          sfxVolume: 0.4,
+          themeCode: 'light',
+          customBackgroundPath: '/missing/bg.jpg',
+          customPlaceSoundPath: '/missing/place.mp3',
+          customClearSoundPath: '/missing/clear.wav',
+          customLoseSoundPath: '/missing/lose.ogg',
+        ),
+      );
+      final controller = AppSettingsController(store: store);
+      await controller.load();
+      expect(controller.customBackgroundPath, isEmpty);
+      expect(controller.customPlaceSoundPath, isEmpty);
+      expect(controller.customClearSoundPath, isEmpty);
+      expect(controller.customLoseSoundPath, isEmpty);
+      expect(controller.sfxEnabled, isFalse);
+      expect(controller.musicEnabled, isTrue);
+      expect(controller.sfxVolume, closeTo(0.4, 1e-9));
+      expect(controller.themeCode, 'light');
+      expect(store.saves, 1);
+      expect(store.stored.customBackgroundPath, isEmpty);
+      expect(store.stored.customPlaceSoundPath, isEmpty);
+    });
+
+    test('controller keeps custom paths that exist on disk', () async {
+      final dir = await Directory.systemTemp.createTemp('block_grid_paths_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final file = File('${dir.path}${Platform.pathSeparator}bg.png');
+      await file.writeAsBytes([1, 2, 3]);
+      final store = FakeSettingsStore(
+        AppSettings(
+          customBackgroundPath: file.path,
+          customPlaceSoundPath: file.path,
+        ),
+      );
+      final controller = AppSettingsController(store: store);
+      await controller.load();
+      expect(controller.customBackgroundPath, file.path);
+      expect(controller.customPlaceSoundPath, file.path);
+      expect(store.saves, 0);
+    });
+
+    test('clearing best score keeps saved settings keys', () async {
+      SharedPreferences.setMockInitialValues({});
+      const configured = AppSettings(
+        hapticsEnabled: false,
+        animationsEnabled: false,
+        previewLinesEnabled: false,
+        localeCode: 'fr',
+        sfxEnabled: false,
+        musicEnabled: true,
+        sfxVolume: 0.4,
+        musicVolume: 0.6,
+        themeCode: 'light',
+        customBackgroundPath: '/data/bg.jpg',
+        customPlaceSoundPath: '/data/place.mp3',
+        customClearSoundPath: '/data/clear.wav',
+        customLoseSoundPath: '/data/lose.ogg',
+      );
+      final settingsStore = SharedPrefsSettingsStore();
+      await settingsStore.save(configured);
+      final bestStore = SharedPrefsBestScoreStore();
+      await bestStore.save(123);
+      await bestStore.clear();
+      expect(await bestStore.load(), 0);
+      final loaded = await settingsStore.load();
+      expect(loaded, configured);
+    });
+
+    test('media import validates audio headers and background images', () {
+      expect(
+        () => MediaImportService.prepareBackgroundBytes(
+          Uint8List.fromList([1, 2, 3]),
+        ),
+        throwsA(isA<MediaImportException>()),
+      );
+      expect(
+        MediaImportService.hasValidAudioHeader(
+          Uint8List.fromList([0xFF, 0xFB, 0, 0]),
+          'mp3',
+        ),
+        isTrue,
+      );
+      expect(
+        MediaImportService.hasValidAudioHeader(
+          Uint8List.fromList([1, 2, 3, 4]),
+          'wav',
+        ),
+        isFalse,
+      );
+      expect(
+        MediaImportService.hasValidAudioHeader(
+          Uint8List.fromList([0, 0, 0, 0]),
+          'ogg',
+        ),
+        isFalse,
+      );
+
+      final png = img.encodePng(img.Image(width: 32, height: 16));
+      final jpg = MediaImportService.prepareBackgroundBytes(png);
+      final decoded = img.decodeJpg(jpg);
+      expect(decoded, isNotNull);
+      expect(decoded!.width, 32);
+
+      final wide = img.encodePng(img.Image(width: 1700, height: 20));
+      final resized = img.decodeJpg(
+        MediaImportService.prepareBackgroundBytes(wide),
+      );
+      expect(resized, isNotNull);
+      expect(
+        resized!.width,
+        MediaImportService.maxBackgroundDimension,
+      );
+    });
+
+    test('appVersion stays synced with pubspec.yaml', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final match = RegExp(
+        r'^version:\s*([^+\s]+)',
+        multiLine: true,
+      ).firstMatch(pubspec);
+      expect(match, isNotNull);
+      expect(match!.group(1), appVersion);
+    });
+  });
+
+  testWidgets('settings screen opens from menu with localized sections', (
+    tester,
+  ) async {
+    final c = GameController(rng: Random(1))..best = 15;
+    await tester.pumpWidget(
+      localizedApp(
+        home: AppRoot(controller: c, settings: AppSettingsController()),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text('Игровые ощущения'), findsOneWidget);
+    expect(find.text('Вибрация'), findsOneWidget);
+    expect(find.text('Анимации'), findsOneWidget);
+    expect(find.text('Подсветка линий'), findsOneWidget);
+
+    Future<void> scrollTo(String text) async {
+      await tester.scrollUntilVisible(
+        find.text(text),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+    }
+
+    await scrollTo('Звук');
+    expect(find.text('Звуковые эффекты'), findsOneWidget);
+    await scrollTo('Музыка');
+    expect(find.text('Музыка'), findsOneWidget);
+    await scrollTo('Свои звуки');
+    expect(find.text('Установка блока'), findsOneWidget);
+    expect(find.text('Прослушать'), findsWidgets);
+    await scrollTo('Язык');
+    expect(find.text('Системный'), findsOneWidget);
+    await scrollTo('Оформление');
+    expect(find.text('Тёмная'), findsOneWidget);
+    expect(find.text('Светлая'), findsOneWidget);
+    expect(find.text('Градиент'), findsOneWidget);
+    expect(find.text('Выбрать фон'), findsOneWidget);
+    await scrollTo('Сбросить рекорд');
+    expect(find.text('Данные'), findsOneWidget);
+    await scrollTo('Версия 0.1.0');
+    expect(find.text('О приложении'), findsOneWidget);
+    expect(find.text('Версия 0.1.0'), findsOneWidget);
+  });
+
+  testWidgets('manual language override updates UI and System is default', (
+    tester,
+  ) async {
+    final store = FakeSettingsStore();
+    final settings = AppSettingsController(store: store);
+    await settings.load();
+    expect(settings.localeCode, 'system');
+    final c = GameController(rng: Random(1));
+    await tester.pumpWidget(BlockGridApp(controller: c, settings: settings));
+    await tester.pump();
+    expect(find.text('Play'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Русский'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Русский'));
+    await tester.pumpAndSettle();
+    expect(settings.localeCode, 'ru');
+    expect(store.stored.localeCode, 'ru');
+    expect(find.text('Настройки'), findsOneWidget);
+    expect(find.text('Язык'), findsOneWidget);
+
+    await tester.tap(find.text('Системный'));
+    await tester.pumpAndSettle();
+    expect(settings.localeCode, 'system');
+    expect(store.stored.localeCode, 'system');
+    expect(find.text('Settings'), findsOneWidget);
+    await tester.drag(
+      find.byType(Scrollable).last,
+      const Offset(0, 2000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Game feel'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Language'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('System'), findsOneWidget);
+  });
+
+  testWidgets('toggles update settings state and persist', (tester) async {
+    final store = FakeSettingsStore();
+    final settings = AppSettingsController(store: store);
+    await settings.load();
+    await tester.pumpWidget(
+      localizedApp(
+        home: SettingsScreen(
+          game: GameController(rng: Random(1)),
+          settings: settings,
+        ),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pump();
+
+    Future<void> tapLabel(String label) async {
+      await tester.scrollUntilVisible(
+        find.text(label),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text(label));
+      await tester.pump();
+    }
+
+    await tapLabel('Вибрация');
+    await tapLabel('Анимации');
+    await tapLabel('Подсветка линий');
+    await tapLabel('Звуковые эффекты');
+    await tapLabel('Музыка');
+    expect(settings.hapticsEnabled, isFalse);
+    expect(settings.animationsEnabled, isFalse);
+    expect(settings.previewLinesEnabled, isFalse);
+    expect(settings.sfxEnabled, isFalse);
+    expect(settings.musicEnabled, isTrue);
+    expect(store.stored.hapticsEnabled, isFalse);
+    expect(store.stored.animationsEnabled, isFalse);
+    expect(store.stored.previewLinesEnabled, isFalse);
+    expect(store.stored.sfxEnabled, isFalse);
+    expect(store.stored.musicEnabled, isTrue);
+  });
+
+  testWidgets('game screen wires animation and preview settings to BoardView', (
+    tester,
+  ) async {
+    final settings = AppSettingsController(
+      initial: const AppSettings(
+        previewLinesEnabled: false,
+        animationsEnabled: false,
+      ),
+    );
+    final c = GameController(rng: Random(1));
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(controller: c, settings: settings),
+        locale: const Locale('ru'),
+      ),
+    );
+    var board = tester.widget<BoardView>(find.byType(BoardView));
+    expect(board.animationsEnabled, isFalse);
+    expect(board.previewLinesEnabled, isFalse);
+
+    await settings.setPreviewLinesEnabled(true);
+    await settings.setAnimationsEnabled(true);
+    await tester.pump();
+    board = tester.widget<BoardView>(find.byType(BoardView));
+    expect(board.animationsEnabled, isTrue);
+    expect(board.previewLinesEnabled, isTrue);
+  });
+
+  testWidgets('vibration toggle controls HapticFeedback on placement', (
+    tester,
+  ) async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'HapticFeedback.vibrate') calls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    Future<void> placeFirstPiece(AppSettingsController settings) async {
+      final c = GameController(rng: Random(1));
+      final single = PieceCatalog.byId('E01');
+      c.tray = <TrayPiece?>[
+        TrayPiece(single, 0),
+        TrayPiece(single, 1),
+        TrayPiece(single, 2),
+      ];
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(controller: c, settings: settings),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _dragTrayPieceToAnchor(tester, c, row: 3, col: 4);
+      expect(c.tray[0], isNull);
+    }
+
+    await placeFirstPiece(AppSettingsController());
+    expect(
+      calls.map((c) => c.arguments),
+      contains('HapticFeedbackType.selectionClick'),
+    );
+
+    calls.clear();
+    await placeFirstPiece(
+      AppSettingsController(
+        initial: const AppSettings(hapticsEnabled: false),
+      ),
+    );
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('fake audio receives place, clear, combo and game over events', (
+    tester,
+  ) async {
+    final e01 = PieceCatalog.byId('E01');
+    final h03 = PieceCatalog.byId('H03');
+    final audio = FakeGameAudio();
+    final settings = AppSettingsController();
+
+    final c = GameController(rng: Random(1));
+    c.tray = <TrayPiece?>[
+      TrayPiece(e01, 0),
+      TrayPiece(e01, 1),
+      TrayPiece(e01, 2),
+    ];
+    for (var col = 1; col < 8; col++) {
+      c.board[3 * 8 + col] = 1;
+    }
+    c.streak = 1;
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(controller: c, settings: settings, audio: audio),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _dragTrayPieceToAnchor(tester, c, row: 3, col: 0);
+    expect(c.tray[0], isNull);
+    expect(audio.events, containsAll(['place', 'clear', 'combo:2']));
+    expect(audio.events, isNot(contains('lose')));
+
+    final audioLose = FakeGameAudio();
+    final cLose = GameController(rng: Random(1));
+    cLose.tray = <TrayPiece?>[
+      TrayPiece(e01, 0),
+      TrayPiece(h03, 1),
+      TrayPiece(h03, 2),
+    ];
+    for (var i = 0; i < 64; i++) {
+      cLose.board[i] = 1;
+    }
+    for (var i = 0; i < 8; i++) {
+      cLose.board[i * 8 + i] = -1;
+    }
+    cLose.gameOver = false;
+    await tester.pumpWidget(
+      localizedApp(
+        home: KeyedSubtree(
+          key: const ValueKey('lose'),
+          child: GameScreen(
+            controller: cLose,
+            settings: settings,
+            audio: audioLose,
+          ),
+        ),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _dragTrayPieceToAnchor(tester, cLose, row: 0, col: 0);
+    expect(cLose.tray[0], isNull);
+    expect(cLose.gameOver, isTrue);
+    expect(audioLose.events, containsAll(['place', 'lose']));
+  });
+
+  testWidgets('disabled sfx does not call fake audio service', (tester) async {
+    final e01 = PieceCatalog.byId('E01');
+    final audio = FakeGameAudio();
+    final settings = AppSettingsController(
+      initial: const AppSettings(sfxEnabled: false),
+    );
+    final c = GameController(rng: Random(1));
+    c.tray = <TrayPiece?>[
+      TrayPiece(e01, 0),
+      TrayPiece(e01, 1),
+      TrayPiece(e01, 2),
+    ];
+    for (var col = 1; col < 8; col++) {
+      c.board[3 * 8 + col] = 1;
+    }
+    c.streak = 1;
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(controller: c, settings: settings, audio: audio),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _dragTrayPieceToAnchor(tester, c, row: 3, col: 0);
+    expect(c.tray[0], isNull);
+    expect(audio.events, isEmpty);
+
+    await tester.pumpWidget(
+      localizedApp(
+        home: MenuScreen(
+          best: 0,
+          onPlay: () {},
+          onSettings: () {},
+          audio: audio,
+          sfxEnabled: false,
+        ),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Играть'));
+    await tester.tap(find.text('Настройки'));
+    await tester.pump();
+    expect(audio.events, isEmpty);
+  });
+
+  testWidgets('themes and broken custom background path apply safely', (
+    tester,
+  ) async {
+    final settings = AppSettingsController();
+    await tester.pumpWidget(
+      BlockGridApp(
+        controller: GameController(rng: Random(1)),
+        settings: settings,
+      ),
+    );
+    await tester.pump();
+    expect(
+      Theme.of(tester.element(find.byType(MenuScreen))).brightness,
+      Brightness.dark,
+    );
+
+    await settings.selectTheme('light');
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(MenuScreen))).brightness,
+      Brightness.light,
+    );
+    expect(
+      AppVisuals.systemUiOverlayStyle(
+        const AppSettings(themeCode: 'light'),
+      ).statusBarIconBrightness,
+      Brightness.dark,
+    );
+    expect(
+      AppVisuals.systemUiOverlayStyle(
+        const AppSettings(themeCode: 'dark'),
+      ).statusBarIconBrightness,
+      Brightness.light,
+    );
+
+    await settings.selectTheme('gradient');
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(MenuScreen))).brightness,
+      Brightness.dark,
+    );
+    expect(
+      tester
+          .widget<AppBackground>(find.byType(AppBackground))
+          .settings
+          .themeCode,
+      'gradient',
+    );
+
+    await settings.selectTheme('light');
+    await settings.setCustomBackgroundPath('/missing/bg.jpg');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      Theme.of(tester.element(find.byType(MenuScreen))).brightness,
+      Brightness.dark,
+    );
+    expect(
+      tester
+          .widget<AppBackground>(find.byType(AppBackground))
+          .settings
+          .customBackgroundPath,
+      '/missing/bg.jpg',
+    );
+    expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('reset record cancel keeps best, confirm clears only best', (
+    tester,
+  ) async {
+    final bestStore = FakeBestStore(50);
+    final c = GameController(store: bestStore, rng: Random(1))..best = 50;
+    final settingsStore = FakeSettingsStore(
+      const AppSettings(
+        hapticsEnabled: false,
+        animationsEnabled: false,
+        previewLinesEnabled: false,
+        localeCode: 'de',
+        sfxEnabled: false,
+        musicEnabled: true,
+        sfxVolume: 0.4,
+        musicVolume: 0.6,
+        themeCode: 'light',
+      ),
+    );
+    final settings = AppSettingsController(store: settingsStore);
+    await settings.load();
+    await tester.pumpWidget(
+      localizedApp(
+        home: AppRoot(controller: c, settings: settings),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Рекорд: 50'), findsOneWidget);
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Сбросить рекорд'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Сбросить рекорд'));
+    await tester.pumpAndSettle();
+    expect(find.text('Сбросить рекорд?'), findsOneWidget);
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(c.best, 50);
+    expect(bestStore.value, 50);
+    expect(bestStore.cleared, isFalse);
+
+    await tester.tap(find.text('Сбросить рекорд'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
+    expect(c.best, 0);
+    expect(bestStore.value, 0);
+    expect(bestStore.cleared, isTrue);
+    expect(settingsStore.stored.hapticsEnabled, isFalse);
+    expect(settingsStore.stored.animationsEnabled, isFalse);
+    expect(settingsStore.stored.previewLinesEnabled, isFalse);
+    expect(settingsStore.stored.localeCode, 'de');
+    expect(settingsStore.stored.sfxEnabled, isFalse);
+    expect(settingsStore.stored.musicEnabled, isTrue);
+    expect(settingsStore.stored.sfxVolume, closeTo(0.4, 1e-9));
+    expect(settingsStore.stored.musicVolume, closeTo(0.6, 1e-9));
+    expect(settingsStore.stored.themeCode, 'light');
+    expect(settingsStore.stored.customBackgroundPath, isEmpty);
+    expect(settingsStore.stored.customPlaceSoundPath, isEmpty);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Рекорд: 50'), findsNothing);
+  });
+
+  testWidgets('settings fits narrow screen in every locale', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    for (final code in ['ru', 'en', 'es', 'pt', 'pt_BR', 'de', 'fr']) {
+      final locale = code == 'pt_BR'
+          ? const Locale('pt', 'BR')
+          : Locale(code);
+      final c = GameController(rng: Random(1))..best = 123456;
+      await tester.pumpWidget(
+        localizedApp(
+          home: KeyedSubtree(
+            key: ValueKey(code),
+            child: SettingsScreen(
+              game: c,
+              settings: AppSettingsController(
+                initial: const AppSettings(themeCode: 'light'),
+              ),
+            ),
+          ),
+          locale: locale,
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'settings $code');
+      for (var step = 0; step < 8; step++) {
+        await tester.drag(
+          find.byType(ListView),
+          const Offset(0, -400),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'scroll $code $step');
+      }
+      await tester.scrollUntilVisible(
+        find.byIcon(Icons.delete_outline),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'dialog $code');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+  });
+}
