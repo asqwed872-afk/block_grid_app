@@ -2,7 +2,7 @@
 const supportUrl = 'https://ko-fi.com/asqwed872_afk';
 
 /// Keep in sync with the version in pubspec.yaml (checked by a test).
-const appVersion = '0.1.0';
+const appVersion = '0.1.1';
 
 /// All tuning constants in one place (spec §13).
 class GameConfig {

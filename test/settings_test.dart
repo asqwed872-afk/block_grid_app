@@ -423,9 +423,9 @@ void main() {
     expect(find.text('Выбрать фон'), findsOneWidget);
     await scrollTo('Сбросить рекорд');
     expect(find.text('Данные'), findsOneWidget);
-    await scrollTo('Версия 0.1.0');
+    await scrollTo('Версия 0.1.1');
     expect(find.text('О приложении'), findsOneWidget);
-    expect(find.text('Версия 0.1.0'), findsOneWidget);
+    expect(find.text('Версия 0.1.1'), findsOneWidget);
   });
 
   testWidgets('manual language override updates UI and System is default', (

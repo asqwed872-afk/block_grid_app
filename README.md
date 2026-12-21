@@ -54,7 +54,7 @@ Open **Settings** from the main menu to change:
 - **Appearance** — Dark (default), Light, or Gradient theme, plus an optional custom background image chosen from JPG, PNG, or WebP (up to 10 MB). The image is resized, copied to private app storage, scaled without distortion with a dark readability overlay, and can be removed to return to the selected built-in theme. Choosing a built-in theme also returns to that theme and removes the custom background.
 - **Reset best score** — asks for confirmation and clears only the best score; settings, theme, and custom files are kept.
 
-The About section shows the app version (`0.1.0`). All settings persist locally. The built-in audio files are reproducible from source via `python tool/generate_audio.py` into `assets/audio/`.
+The About section shows the app version (`0.1.1`). All settings persist locally. The built-in audio files are reproducible from source via `python tool/generate_audio.py` into `assets/audio/`.
 
 ## Languages
 
@@ -130,7 +130,7 @@ Because Early Access APKs are distributed directly and are not published on Goog
 
 ## Reporting bugs
 
-Please report bugs and suggest improvements through [GitHub Issues](https://github.com/asqwed872-afk/block_grid_app/issues). Include your phone model, Android version, app version (`0.1.0`), system language, and steps to reproduce the issue.
+Please report bugs and suggest improvements through [GitHub Issues](https://github.com/asqwed872-afk/block_grid_app/issues). Include your phone model, Android version, app version (`0.1.1`), system language, and steps to reproduce the issue.
 
 ## Future vision
 
