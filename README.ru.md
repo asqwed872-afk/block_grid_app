@@ -4,6 +4,12 @@
 
 🌐 [English](README.md)
 
+## Скриншоты
+
+| Главное меню | Геймплей | Итоги забега |
+| --- | --- | --- |
+| ![Главное меню](docs/screenshots/menu.png) | ![Геймплей](docs/screenshots/gameplay.png) | ![Итоги забега](docs/screenshots/gameover.png) |
+
 ## Правила
 
 - Поле 8×8, в лотке всегда три фигуры.

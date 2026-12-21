@@ -4,6 +4,12 @@
 
 🌐 [Русский](README.ru.md)
 
+## Screenshots
+
+| Main menu | Gameplay | Run summary |
+| --- | --- | --- |
+| ![Main menu](docs/screenshots/menu.png) | ![Gameplay](docs/screenshots/gameplay.png) | ![Run summary](docs/screenshots/gameover.png) |
+
 ## Rules
 
 - The board is 8×8 and the tray always holds three pieces.
