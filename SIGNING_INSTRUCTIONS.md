@@ -31,6 +31,6 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 ## Важно про сохранность ключа
 
 - Сделайте резервную копию `android/app/keystore/block_grid_upload.keystore` и файла `key.properties` в надёжное место (например, защищённый архив или менеджер паролей).
-- Если потерять keystore или пароли, выпустить обновление под тем же пакетом `com.example.blockgrid.block_grid_app` будет невозможно.
+- Если потерять keystore или пароли, выпустить обновление под тем же пакетом `com.asqwed872.blockgrid` будет невозможно.
 - В этом случае придётся удалить старую версию приложения с телефона и установить новую заново — данные приложения (включая рекорд) будут потеряны.
 - Не кладите keystore и `key.properties` в GitHub, облачные репозитории или чаты.

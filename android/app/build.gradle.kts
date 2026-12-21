@@ -41,7 +41,7 @@ android {
             }
         }
     }
-    namespace = "com.example.blockgrid.block_grid_app"
+    namespace = "com.asqwed872.blockgrid"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -51,8 +51,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.blockgrid.block_grid_app"
+        applicationId = "com.asqwed872.blockgrid"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

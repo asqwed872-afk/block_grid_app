@@ -1,4 +1,4 @@
-package com.example.blockgrid.block_grid_app
+package com.asqwed872.blockgrid
 
 import io.flutter.embedding.android.FlutterActivity
 
