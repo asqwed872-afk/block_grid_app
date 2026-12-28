@@ -10,6 +10,16 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get newGame => 'Nouvelle partie';
+
+  @override
+  String get newGameTitle => 'Commencer une nouvelle partie ?';
+
+  @override
+  String get newGameWarning =>
+      'La partie en cours sera perdue. Votre record sera conservé.';
+
+  @override
   String get appTitle => 'Grille de blocs';
 
   @override

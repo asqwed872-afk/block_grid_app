@@ -6,6 +6,7 @@ import '../game/game_config.dart';
 import '../l10n/app_localizations.dart';
 import 'app_background.dart';
 import 'board_view.dart';
+import 'new_game_dialog.dart';
 
 typedef UrlOpener = Future<bool> Function(Uri uri);
 
@@ -19,6 +20,7 @@ class MenuScreen extends StatelessWidget {
   final VoidCallback onSettings;
   final VoidCallback? onContinue;
   final bool hasSavedGame;
+  final int savedScore;
   final GameAudio audio;
   final bool sfxEnabled;
   final UrlOpener? openUrl;
@@ -30,6 +32,7 @@ class MenuScreen extends StatelessWidget {
     required this.onSettings,
     this.onContinue,
     this.hasSavedGame = false,
+    this.savedScore = 0,
     this.audio = const NoopGameAudio(),
     this.sfxEnabled = true,
     this.openUrl,
@@ -50,9 +53,8 @@ class MenuScreen extends StatelessWidget {
       opened = false;
     }
     if (!context.mounted || opened) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.supportError)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.supportError)));
   }
 
   @override
@@ -119,16 +121,19 @@ class MenuScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
-                    onPressed: () {
+                    onPressed: () async {
                       _click();
-                      onPlay();
+                      if (await confirmNewGame(context, savedScore) &&
+                          context.mounted) {
+                        onPlay();
+                      }
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: scheme.onSurface,
                       minimumSize: const Size(220, 56),
                       textStyle: const TextStyle(fontSize: 20),
                     ),
-                    child: Text(l10n.play),
+                    child: Text(l10n.newGame, textAlign: TextAlign.center),
                   ),
                 ] else
                   FilledButton(
@@ -159,10 +164,7 @@ class MenuScreen extends StatelessWidget {
                     _openSupport(context);
                   },
                   icon: const Icon(Icons.favorite, size: 18),
-                  label: Text(
-                    l10n.supportAuthor,
-                    textAlign: TextAlign.center,
-                  ),
+                  label: Text(l10n.supportAuthor, textAlign: TextAlign.center),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: scheme.onSurfaceVariant,
                     minimumSize: const Size(220, 48),
@@ -179,10 +181,7 @@ class MenuScreen extends StatelessWidget {
                     onSettings();
                   },
                   icon: const Icon(Icons.settings, size: 18),
-                  label: Text(
-                    l10n.settings,
-                    textAlign: TextAlign.center,
-                  ),
+                  label: Text(l10n.settings, textAlign: TextAlign.center),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: scheme.onSurfaceVariant,
                     minimumSize: const Size(220, 48),

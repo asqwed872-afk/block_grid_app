@@ -107,6 +107,24 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @newGame.
+  ///
+  /// In en, this message translates to:
+  /// **'New game'**
+  String get newGame;
+
+  /// No description provided for @newGameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new game?'**
+  String get newGameTitle;
+
+  /// No description provided for @newGameWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current game will be lost. Your best score will stay.'**
+  String get newGameWarning;
+
   /// Application and main menu title
   ///
   /// In en, this message translates to:

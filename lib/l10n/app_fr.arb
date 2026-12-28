@@ -1,5 +1,8 @@
 {
   "@@locale": "fr",
+  "newGame": "Nouvelle partie",
+  "newGameTitle": "Commencer une nouvelle partie ?",
+  "newGameWarning": "La partie en cours sera perdue. Votre record sera conservé.",
   "appTitle": "Grille de blocs",
   "play": "Jouer",
   "score": "Score",

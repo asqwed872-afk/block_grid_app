@@ -10,6 +10,16 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get newGame => 'Novo jogo';
+
+  @override
+  String get newGameTitle => 'Começar um novo jogo?';
+
+  @override
+  String get newGameWarning =>
+      'O jogo atual será perdido. O teu recorde será mantido.';
+
+  @override
   String get appTitle => 'Grade de Blocos';
 
   @override
@@ -262,6 +272,16 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get newGame => 'Nova partida';
+
+  @override
+  String get newGameTitle => 'Começar uma nova partida?';
+
+  @override
+  String get newGameWarning =>
+      'Você perderá a partida atual. Seu recorde será mantido.';
 
   @override
   String get appTitle => 'Grade de Blocos';

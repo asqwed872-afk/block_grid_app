@@ -10,6 +10,16 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get newGame => 'New game';
+
+  @override
+  String get newGameTitle => 'Start a new game?';
+
+  @override
+  String get newGameWarning =>
+      'Your current game will be lost. Your best score will stay.';
+
+  @override
   String get appTitle => 'Block Grid';
 
   @override

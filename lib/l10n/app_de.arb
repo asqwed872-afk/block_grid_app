@@ -1,5 +1,8 @@
 {
   "@@locale": "de",
+  "newGame": "Neues Spiel",
+  "newGameTitle": "Neues Spiel starten?",
+  "newGameWarning": "Das aktuelle Spiel geht verloren. Dein Rekord bleibt erhalten.",
   "appTitle": "Blockraster",
   "play": "Spielen",
   "score": "Punkte",

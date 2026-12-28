@@ -223,6 +223,7 @@ class _AppRootState extends State<AppRoot> {
             audio: widget.audio,
             sfxEnabled: widget.settings.sfxAudible,
             hasSavedGame: widget.controller.hasSavedGame,
+            savedScore: widget.controller.score,
             onContinue: widget.controller.hasSavedGame
                 ? () => setState(() => _inMenu = false)
                 : null,

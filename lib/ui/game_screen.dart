@@ -12,6 +12,7 @@ import '../game/settings_controller.dart';
 import '../l10n/app_localizations.dart';
 import 'app_background.dart';
 import 'board_view.dart';
+import 'new_game_dialog.dart';
 import 'run_summary_screen.dart';
 
 // Ghost is drawn this far above the finger so the finger never hides the target.
@@ -74,6 +75,7 @@ class _GameScreenState extends State<GameScreen>
   int? _returnSlot;
   double _returnTrayCell = 30;
   Timer? _runTimer;
+  bool _confirmingRestart = false;
 
   @override
   void initState() {
@@ -85,7 +87,7 @@ class _GameScreenState extends State<GameScreen>
   void _syncTimer(AppLifecycleState? state) {
     _runTimer?.cancel();
     if (state != null && state != AppLifecycleState.resumed) return;
-    if (!_c.hasActiveRun || _c.gameOver) return;
+    if (_confirmingRestart || !_c.hasActiveRun || _c.gameOver) return;
     _runTimer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _c.tickSecond(),
@@ -223,6 +225,21 @@ class _GameScreenState extends State<GameScreen>
   void _playClick() {
     if (widget.settings.sfxAudible) {
       widget.audio.playClick();
+    }
+  }
+
+  Future<void> _confirmRestart() async {
+    if (_confirmingRestart || _contact != null) return;
+    _confirmingRestart = true;
+    _runTimer?.cancel();
+    _playClick();
+    final confirmed = await confirmNewGame(context, _c.score);
+    if (!mounted) return;
+    _confirmingRestart = false;
+    if (confirmed) {
+      _startNewGame();
+    } else {
+      _syncTimer(WidgetsBinding.instance.lifecycleState);
     }
   }
 
@@ -370,7 +387,7 @@ class _GameScreenState extends State<GameScreen>
                               ],
                               Expanded(
                                 child: OutlinedButton.icon(
-                                  onPressed: _startNewGame,
+                                  onPressed: _confirmRestart,
                                   icon: const Icon(
                                     Icons.replay_rounded,
                                     size: 18,

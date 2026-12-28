@@ -10,6 +10,16 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get newGame => 'Neues Spiel';
+
+  @override
+  String get newGameTitle => 'Neues Spiel starten?';
+
+  @override
+  String get newGameWarning =>
+      'Das aktuelle Spiel geht verloren. Dein Rekord bleibt erhalten.';
+
+  @override
   String get appTitle => 'Blockraster';
 
   @override

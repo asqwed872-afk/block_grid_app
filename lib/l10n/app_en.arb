@@ -1,5 +1,8 @@
 {
   "@@locale": "en",
+  "newGame": "New game",
+  "newGameTitle": "Start a new game?",
+  "newGameWarning": "Your current game will be lost. Your best score will stay.",
   "appTitle": "Block Grid",
   "@appTitle": {
     "description": "Application and main menu title"

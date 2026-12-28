@@ -1,5 +1,8 @@
 {
   "@@locale": "pt",
+  "newGame": "Novo jogo",
+  "newGameTitle": "Começar um novo jogo?",
+  "newGameWarning": "O jogo atual será perdido. O teu recorde será mantido.",
   "appTitle": "Grade de Blocos",
   "play": "Jogar",
   "score": "Pontuação",

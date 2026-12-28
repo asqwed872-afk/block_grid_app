@@ -10,6 +10,16 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get newGame => 'Новая игра';
+
+  @override
+  String get newGameTitle => 'Начать новую игру?';
+
+  @override
+  String get newGameWarning =>
+      'Текущая партия будет потеряна. Рекорд сохранится.';
+
+  @override
   String get appTitle => 'Сетка блоков';
 
   @override

@@ -626,7 +626,7 @@ void main() {
       expect(c.board[0], 3);
     });
 
-    testWidgets('new game from saved menu clears saved run', (tester) async {
+    testWidgets('new game from menu waits for confirmation', (tester) async {
       final snapshotStore = FakeGameSnapshotStore();
       final c = GameController(gameStore: snapshotStore, rng: Random(1));
       await c.newGame();
@@ -641,12 +641,64 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Продолжить'), findsOneWidget);
-      await tester.tap(find.text('Играть'));
-      await tester.pump();
-      await tester.pump();
+      await tester.tap(find.text('Новая игра'));
+      await tester.pumpAndSettle();
+      expect(find.text('Счёт: 99'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(snapshotStore.stored?.score, 99);
+      expect(find.text('Продолжить'), findsOneWidget);
+      await tester.tap(find.text('Новая игра'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Новая игра'),
+        ),
+      );
+      await tester.pumpAndSettle();
       expect(c.score, 0);
       expect(snapshotStore.stored, isNull);
       expect(find.text('Счёт'), findsOneWidget);
+    });
+
+    testWidgets('restart dialog pauses play and cancel preserves the run', (
+      tester,
+    ) async {
+      final store = FakeGameSnapshotStore();
+      final game = GameController(gameStore: store, rng: Random(4));
+      await tester.pumpWidget(
+        localizedApp(
+          home: AppRoot(controller: game, settings: AppSettingsController()),
+        ),
+      );
+      await tester.tap(find.text('Играть'));
+      await tester.pumpAndSettle();
+      expect(game.place(0, 0, 0), isTrue);
+      await tester.pumpAndSettle();
+      final score = game.score;
+      final saved = store.stored!;
+      await tester.tap(find.text('Заново'));
+      await tester.pumpAndSettle();
+      final time = game.elapsedSeconds;
+      await tester.pump(const Duration(seconds: 8));
+      expect(game.elapsedSeconds, time);
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      expect(game.elapsedSeconds, greaterThan(time));
+      expect(game.score, score);
+      expect(game.board, saved.board);
+      expect(game.tray.first, isNull);
+      expect(store.stored, same(saved));
+      await tester.tap(find.text('Заново'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Новая игра'));
+      await tester.pumpAndSettle();
+      expect(game.score, 0);
+      expect(game.best, score);
+      expect(store.stored, isNull);
+      expect(game.board.every((cell) => cell == -1), isTrue);
     });
 
     testWidgets('Continue after full restart restores the run', (tester) async {

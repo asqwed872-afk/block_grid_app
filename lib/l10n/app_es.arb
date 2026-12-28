@@ -1,5 +1,8 @@
 {
   "@@locale": "es",
+  "newGame": "Nueva partida",
+  "newGameTitle": "¿Empezar una nueva partida?",
+  "newGameWarning": "Perderás la partida actual. Conservarás tu récord.",
   "appTitle": "Cuadrícula de bloques",
   "play": "Jugar",
   "score": "Puntuación",
