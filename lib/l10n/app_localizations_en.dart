@@ -10,6 +10,12 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get bestSaveFailed => 'Couldn’t save your best score.';
+
+  @override
+  String get bestResetFailed => 'Couldn’t reset your best score.';
+
+  @override
   String get saveFailed =>
       'Save failed. Progress may be lost when you close the game.';
 

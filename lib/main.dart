@@ -220,8 +220,14 @@ class _AppRootState extends State<AppRoot> {
         return Column(
           children: [
             Expanded(child: _currentScreen(context)),
-            if (widget.controller.saveFailed)
-              _SaveWarning(onRetry: widget.controller.retrySave),
+            if (widget.controller.saveFailed ||
+                widget.controller.bestSaveFailed)
+              _SaveWarning(
+                message: widget.controller.saveFailed
+                    ? AppLocalizations.of(context).saveFailed
+                    : AppLocalizations.of(context).bestSaveFailed,
+                onRetry: widget.controller.retrySave,
+              ),
           ],
         );
       },
@@ -272,8 +278,9 @@ class _AppRootState extends State<AppRoot> {
 }
 
 class _SaveWarning extends StatelessWidget {
-  const _SaveWarning({required this.onRetry});
+  const _SaveWarning({required this.message, required this.onRetry});
 
+  final String message;
   final VoidCallback onRetry;
 
   @override
@@ -291,7 +298,7 @@ class _SaveWarning extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  l10n.saveFailed,
+                  message,
                   style: TextStyle(color: colors.onErrorContainer),
                 ),
               ),

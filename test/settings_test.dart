@@ -41,6 +41,7 @@ class FakeSettingsStore implements SettingsStore {
 
 class FakeBestStore implements BestScoreStore {
   int value;
+  bool failClear = false;
   bool cleared = false;
   FakeBestStore(this.value);
 
@@ -52,6 +53,7 @@ class FakeBestStore implements BestScoreStore {
 
   @override
   Future<void> clear() async {
+    if (failClear) throw StateError('Clear failed');
     value = 0;
     cleared = true;
   }
@@ -77,7 +79,8 @@ class FakeGameAudio implements GameAudio {
   Future<void> playClear() async => events.add('clear');
 
   @override
-  Future<void> playCombo(int multiplier) async => events.add('combo:$multiplier');
+  Future<void> playCombo(int multiplier) async =>
+      events.add('combo:$multiplier');
 
   @override
   Future<void> playLose() async => events.add('lose');
@@ -140,55 +143,58 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('settings store', () {
-    test('SharedPrefsSettingsStore loads defaults and persists values', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = SharedPrefsSettingsStore();
-      final defaults = await store.load();
-      expect(defaults.hapticsEnabled, isTrue);
-      expect(defaults.animationsEnabled, isTrue);
-      expect(defaults.previewLinesEnabled, isTrue);
-      expect(defaults.localeCode, 'system');
-      expect(defaults.sfxEnabled, isTrue);
-      expect(defaults.musicEnabled, isFalse);
-      expect(defaults.sfxVolume, AppSettings.defaultSfxVolume);
-      expect(defaults.musicVolume, AppSettings.defaultMusicVolume);
-      expect(defaults.themeCode, 'dark');
-      expect(defaults.customBackgroundPath, isEmpty);
-      expect(defaults.customPlaceSoundPath, isEmpty);
-      expect(defaults.customClearSoundPath, isEmpty);
-      expect(defaults.customLoseSoundPath, isEmpty);
+    test(
+      'SharedPrefsSettingsStore loads defaults and persists values',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final store = SharedPrefsSettingsStore();
+        final defaults = await store.load();
+        expect(defaults.hapticsEnabled, isTrue);
+        expect(defaults.animationsEnabled, isTrue);
+        expect(defaults.previewLinesEnabled, isTrue);
+        expect(defaults.localeCode, 'system');
+        expect(defaults.sfxEnabled, isTrue);
+        expect(defaults.musicEnabled, isFalse);
+        expect(defaults.sfxVolume, AppSettings.defaultSfxVolume);
+        expect(defaults.musicVolume, AppSettings.defaultMusicVolume);
+        expect(defaults.themeCode, 'dark');
+        expect(defaults.customBackgroundPath, isEmpty);
+        expect(defaults.customPlaceSoundPath, isEmpty);
+        expect(defaults.customClearSoundPath, isEmpty);
+        expect(defaults.customLoseSoundPath, isEmpty);
 
-      const configured = AppSettings(
-        hapticsEnabled: false,
-        animationsEnabled: false,
-        previewLinesEnabled: false,
-        localeCode: 'de',
-        sfxEnabled: false,
-        musicEnabled: true,
-        sfxVolume: 0.25,
-        musicVolume: 0.75,
-        themeCode: 'gradient',
-        customBackgroundPath: '/data/bg.jpg',
-        customPlaceSoundPath: '/data/place.mp3',
-        customClearSoundPath: '/data/clear.wav',
-        customLoseSoundPath: '/data/lose.ogg',
-      );
-      await store.save(configured);
-      final loaded = await store.load();
-      expect(loaded, configured);
+        const configured = AppSettings(
+          hapticsEnabled: false,
+          animationsEnabled: false,
+          previewLinesEnabled: false,
+          localeCode: 'de',
+          sfxEnabled: false,
+          musicEnabled: true,
+          sfxVolume: 0.25,
+          musicVolume: 0.75,
+          themeCode: 'gradient',
+          customBackgroundPath: '/data/bg.jpg',
+          customPlaceSoundPath: '/data/place.mp3',
+          customClearSoundPath: '/data/clear.wav',
+          customLoseSoundPath: '/data/lose.ogg',
+        );
+        await store.save(configured);
+        final loaded = await store.load();
+        expect(loaded, configured);
 
-      SharedPreferences.setMockInitialValues({
-        GameConfig.settingsLocaleKey: 'unknown',
-        GameConfig.settingsThemeKey: 'neon',
-        GameConfig.settingsSfxVolumeKey: 2.5,
-        GameConfig.settingsMusicVolumeKey: -1.0,
-      });
-      final sanitized = await store.load();
-      expect(sanitized.localeCode, 'system');
-      expect(sanitized.themeCode, 'dark');
-      expect(sanitized.sfxVolume, 1.0);
-      expect(sanitized.musicVolume, 0.0);
-    });
+        SharedPreferences.setMockInitialValues({
+          GameConfig.settingsLocaleKey: 'unknown',
+          GameConfig.settingsThemeKey: 'neon',
+          GameConfig.settingsSfxVolumeKey: 2.5,
+          GameConfig.settingsMusicVolumeKey: -1.0,
+        });
+        final sanitized = await store.load();
+        expect(sanitized.localeCode, 'system');
+        expect(sanitized.themeCode, 'dark');
+        expect(sanitized.sfxVolume, 1.0);
+        expect(sanitized.musicVolume, 0.0);
+      },
+    );
 
     test('controller loads through fake store and persists changes', () async {
       final store = FakeSettingsStore(
@@ -248,33 +254,36 @@ void main() {
       expect(store.stored.customPlaceSoundPath, '/data/p.mp3');
     });
 
-    test('controller clears missing custom paths on load and persists', () async {
-      final store = FakeSettingsStore(
-        const AppSettings(
-          sfxEnabled: false,
-          musicEnabled: true,
-          sfxVolume: 0.4,
-          themeCode: 'light',
-          customBackgroundPath: '/missing/bg.jpg',
-          customPlaceSoundPath: '/missing/place.mp3',
-          customClearSoundPath: '/missing/clear.wav',
-          customLoseSoundPath: '/missing/lose.ogg',
-        ),
-      );
-      final controller = AppSettingsController(store: store);
-      await controller.load();
-      expect(controller.customBackgroundPath, isEmpty);
-      expect(controller.customPlaceSoundPath, isEmpty);
-      expect(controller.customClearSoundPath, isEmpty);
-      expect(controller.customLoseSoundPath, isEmpty);
-      expect(controller.sfxEnabled, isFalse);
-      expect(controller.musicEnabled, isTrue);
-      expect(controller.sfxVolume, closeTo(0.4, 1e-9));
-      expect(controller.themeCode, 'light');
-      expect(store.saves, 1);
-      expect(store.stored.customBackgroundPath, isEmpty);
-      expect(store.stored.customPlaceSoundPath, isEmpty);
-    });
+    test(
+      'controller clears missing custom paths on load and persists',
+      () async {
+        final store = FakeSettingsStore(
+          const AppSettings(
+            sfxEnabled: false,
+            musicEnabled: true,
+            sfxVolume: 0.4,
+            themeCode: 'light',
+            customBackgroundPath: '/missing/bg.jpg',
+            customPlaceSoundPath: '/missing/place.mp3',
+            customClearSoundPath: '/missing/clear.wav',
+            customLoseSoundPath: '/missing/lose.ogg',
+          ),
+        );
+        final controller = AppSettingsController(store: store);
+        await controller.load();
+        expect(controller.customBackgroundPath, isEmpty);
+        expect(controller.customPlaceSoundPath, isEmpty);
+        expect(controller.customClearSoundPath, isEmpty);
+        expect(controller.customLoseSoundPath, isEmpty);
+        expect(controller.sfxEnabled, isFalse);
+        expect(controller.musicEnabled, isTrue);
+        expect(controller.sfxVolume, closeTo(0.4, 1e-9));
+        expect(controller.themeCode, 'light');
+        expect(store.saves, 1);
+        expect(store.stored.customBackgroundPath, isEmpty);
+        expect(store.stored.customPlaceSoundPath, isEmpty);
+      },
+    );
 
     test('controller keeps custom paths that exist on disk', () async {
       final dir = await Directory.systemTemp.createTemp('block_grid_paths_');
@@ -363,10 +372,7 @@ void main() {
         MediaImportService.prepareBackgroundBytes(wide),
       );
       expect(resized, isNotNull);
-      expect(
-        resized!.width,
-        MediaImportService.maxBackgroundDimension,
-      );
+      expect(resized!.width, MediaImportService.maxBackgroundDimension);
     });
 
     test('appVersion stays synced with pubspec.yaml', () {
@@ -460,10 +466,7 @@ void main() {
     expect(settings.localeCode, 'system');
     expect(store.stored.localeCode, 'system');
     expect(find.text('Settings'), findsOneWidget);
-    await tester.drag(
-      find.byType(Scrollable).last,
-      const Offset(0, 2000),
-    );
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 2000));
     await tester.pumpAndSettle();
     expect(find.text('Game feel'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -585,9 +588,7 @@ void main() {
 
     calls.clear();
     await placeFirstPiece(
-      AppSettingsController(
-        initial: const AppSettings(hapticsEnabled: false),
-      ),
+      AppSettingsController(initial: const AppSettings(hapticsEnabled: false)),
     );
     expect(calls, isEmpty);
   });
@@ -725,15 +726,13 @@ void main() {
       Brightness.light,
     );
     expect(
-      AppVisuals.systemUiOverlayStyle(
-        const AppSettings(themeCode: 'light'),
-      ).statusBarIconBrightness,
+      AppVisuals.systemUiOverlayStyle(const AppSettings(themeCode: 'light'))
+          .statusBarIconBrightness,
       Brightness.dark,
     );
     expect(
-      AppVisuals.systemUiOverlayStyle(
-        const AppSettings(themeCode: 'dark'),
-      ).statusBarIconBrightness,
+      AppVisuals.systemUiOverlayStyle(const AppSettings(themeCode: 'dark'))
+          .statusBarIconBrightness,
       Brightness.light,
     );
 
@@ -814,6 +813,18 @@ void main() {
     expect(bestStore.value, 50);
     expect(bestStore.cleared, isFalse);
 
+    bestStore.failClear = true;
+    await tester.tap(find.text('Сбросить рекорд'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Не удалось сбросить рекорд.'), findsOneWidget);
+    expect(c.best, 50);
+    expect(bestStore.value, 50);
+    bestStore.failClear = false;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Сбросить рекорд'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Сбросить'));
@@ -844,9 +855,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     for (final code in ['ru', 'en', 'es', 'pt', 'pt_BR', 'de', 'fr']) {
-      final locale = code == 'pt_BR'
-          ? const Locale('pt', 'BR')
-          : Locale(code);
+      final locale = code == 'pt_BR' ? const Locale('pt', 'BR') : Locale(code);
       final c = GameController(rng: Random(1))..best = 123456;
       await tester.pumpWidget(
         localizedApp(

@@ -1,5 +1,7 @@
 {
   "@@locale": "pt_BR",
+  "bestSaveFailed": "Não foi possível salvar o recorde.",
+  "bestResetFailed": "Não foi possível zerar o recorde.",
   "saveFailed": "Não foi possível salvar. Ao sair, você pode perder o progresso.",
   "retrySave": "Tentar de novo",
   "newGame": "Nova partida",

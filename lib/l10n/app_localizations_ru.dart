@@ -10,6 +10,12 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get bestSaveFailed => 'Не удалось сохранить рекорд.';
+
+  @override
+  String get bestResetFailed => 'Не удалось сбросить рекорд.';
+
+  @override
   String get saveFailed =>
       'Сбой сохранения. При выходе можно потерять прогресс.';
 

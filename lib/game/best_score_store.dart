@@ -18,12 +18,16 @@ class SharedPrefsBestScoreStore implements BestScoreStore {
   @override
   Future<void> save(int value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(GameConfig.bestScoreKey, value);
+    if (!await prefs.setInt(GameConfig.bestScoreKey, value)) {
+      throw StateError('Could not write best score');
+    }
   }
 
   @override
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(GameConfig.bestScoreKey);
+    if (!await prefs.remove(GameConfig.bestScoreKey)) {
+      throw StateError('Could not remove best score');
+    }
   }
 }

@@ -1,5 +1,7 @@
 {
   "@@locale": "es",
+  "bestSaveFailed": "No se pudo guardar el récord.",
+  "bestResetFailed": "No se pudo restablecer el récord.",
   "saveFailed": "No se pudo guardar. Al salir podrías perder el progreso.",
   "retrySave": "Reintentar",
   "newGame": "Nueva partida",

@@ -107,6 +107,18 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @bestSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your best score.'**
+  String get bestSaveFailed;
+
+  /// No description provided for @bestResetFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reset your best score.'**
+  String get bestResetFailed;
+
   /// No description provided for @saveFailed.
   ///
   /// In en, this message translates to:

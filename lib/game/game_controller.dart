@@ -49,6 +49,7 @@ class GameController extends ChangeNotifier {
     level: AdaptiveDifficulty.off,
   );
   Future<void> _pendingWrite = Future<void>.value();
+  Future<void> _pendingBestWrite = Future<void>.value();
   int _writeRevision = 0;
   bool _lastWriteWasClear = false;
   bool _disposed = false;
@@ -73,6 +74,7 @@ class GameController extends ChangeNotifier {
   bool hasActiveRun = false;
   bool hasSavedGame = false;
   bool saveFailed = false;
+  bool bestSaveFailed = false;
   bool get canContinue => hasActiveRun && !gameOver;
 
   int elapsedSeconds = 0;
@@ -205,8 +207,12 @@ class GameController extends ChangeNotifier {
     return _writeSnapshot(_toSnapshot());
   }
 
-  Future<void> retrySave() =>
-      _lastWriteWasClear ? clearSavedGame() : saveCurrentGame();
+  Future<void> retrySave() async {
+    await Future.wait([
+      if (saveFailed) _lastWriteWasClear ? clearSavedGame() : saveCurrentGame(),
+      if (bestSaveFailed) _saveBest(best),
+    ]);
+  }
 
   Future<void> clearSavedGame() {
     final changed = hasSavedGame;
@@ -248,15 +254,48 @@ class GameController extends ChangeNotifier {
   Future<void> newGame() => restart();
 
   Future<void> loadBest() async {
+    await _pendingBestWrite;
     final loaded = await store?.load() ?? 0;
     if (loaded > best) best = loaded;
     notifyListeners();
   }
 
-  Future<void> resetBest() async {
-    await store?.clear();
-    best = 0;
-    notifyListeners();
+  Future<void> _saveBest(int value) {
+    final target = store;
+    if (target == null) return _pendingBestWrite;
+    _pendingBestWrite = _pendingBestWrite.then((_) async {
+      if (value != best) return;
+      var failed = false;
+      try {
+        await target.save(value);
+      } catch (_) {
+        failed = true;
+      }
+      if (_disposed || best != value || bestSaveFailed == failed) return;
+      bestSaveFailed = failed;
+      notifyListeners();
+    });
+    return _pendingBestWrite;
+  }
+
+  // Serialize resets with writes so an old high score cannot reappear.
+  Future<bool> resetBest() async {
+    final previous = best;
+    var cleared = false;
+    _pendingBestWrite = _pendingBestWrite.then((_) async {
+      try {
+        await store?.clear();
+      } catch (_) {
+        return;
+      }
+      cleared = true;
+      if (_disposed || best != previous) return;
+      best = 0;
+      bestSaveFailed = false;
+      notifyListeners();
+    });
+    await _pendingBestWrite;
+    return cleared;
   }
 
   double get occupancy => board.where((v) => v != -1).length / (_n * _n);
@@ -371,7 +410,7 @@ class GameController extends ChangeNotifier {
     if (result.multiplier > maxCombo) maxCombo = result.multiplier;
     if (score > best) {
       best = score;
-      store?.save(best);
+      unawaited(_saveBest(best));
     }
 
     adjuster.recordPlacement(linesCleared: lines, occupancy: occupancy);

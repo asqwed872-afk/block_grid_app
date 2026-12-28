@@ -56,7 +56,10 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
-      await game.resetBest();
+      final cleared = await game.resetBest();
+      if (!cleared && context.mounted) {
+        _showMessage(context, l10n.bestResetFailed);
+      }
     }
   }
 

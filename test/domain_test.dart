@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:block_grid_app/game/best_score_store.dart';
@@ -11,11 +12,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 class FakeStore implements BestScoreStore {
   int value;
+  bool failSave = false;
+  Completer<void>? blockedSave;
   FakeStore(this.value);
   @override
   Future<int> load() async => value;
   @override
-  Future<void> save(int v) async => value = v;
+  Future<void> save(int v) async {
+    if (blockedSave != null) await blockedSave!.future;
+    if (failSave) throw StateError('Save failed');
+    value = v;
+  }
+
   @override
   Future<void> clear() async => value = 0;
 }
@@ -308,7 +316,41 @@ void main() {
       c.board[8] = -1;
       c.place(0, 1, 0); // +11 -> 51 > 50
       expect(c.best, 51);
+      await c.loadBest();
       expect(store.value, 51);
+    });
+
+    test(
+      'a failed record write can be retried even after restarting',
+      () async {
+        final store = FakeStore(0)..failSave = true;
+        final c = GameController(store: store, rng: Random(3));
+        c.tray[0] = TrayPiece(byId('E01'), 0);
+        c.place(0, 0, 0);
+        await Future<void>.delayed(Duration.zero);
+        expect(c.bestSaveFailed, isTrue);
+        expect(c.best, 1);
+        expect(store.value, 0);
+        await c.restart();
+        store.failSave = false;
+        await c.retrySave();
+        expect(store.value, 1);
+        expect(c.bestSaveFailed, isFalse);
+      },
+    );
+
+    test('a delayed write cannot undo a later reset', () async {
+      final store = FakeStore(0)..blockedSave = Completer<void>();
+      final c = GameController(store: store, rng: Random(3));
+      c.tray[0] = TrayPiece(byId('E01'), 0);
+      c.place(0, 0, 0);
+      await Future<void>.delayed(Duration.zero);
+      final reset = c.resetBest();
+      await Future<void>.delayed(Duration.zero);
+      store.blockedSave!.complete();
+      expect(await reset, isTrue);
+      expect(store.value, 0);
+      expect(c.best, 0);
     });
   });
 }

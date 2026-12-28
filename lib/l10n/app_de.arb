@@ -1,5 +1,7 @@
 {
   "@@locale": "de",
+  "bestSaveFailed": "Rekord konnte nicht gespeichert werden.",
+  "bestResetFailed": "Rekord konnte nicht zurückgesetzt werden.",
   "saveFailed": "Speichern fehlgeschlagen. Beim Beenden kann Fortschritt verloren gehen.",
   "retrySave": "Erneut versuchen",
   "newGame": "Neues Spiel",
