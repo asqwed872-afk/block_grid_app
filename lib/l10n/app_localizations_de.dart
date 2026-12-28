@@ -10,6 +10,10 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get loadFailed =>
+      'Lokale Spieldaten konnten nicht geladen werden. Bitte versuche es erneut.';
+
+  @override
   String get settingsSaveFailed =>
       'Einstellungen konnten nicht gespeichert werden.';
 

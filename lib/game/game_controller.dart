@@ -175,13 +175,8 @@ class GameController extends ChangeNotifier {
 
   Future<bool> loadSavedGame() async {
     await _pendingWrite;
-    final GameSnapshot? snapshot;
-    try {
-      snapshot = await gameStore?.load();
-    } catch (_) {
-      // Do not erase an existing save on a transient read failure.
-      return false;
-    }
+    // Let startup distinguish a temporarily unavailable store from an empty one.
+    final snapshot = await gameStore?.load();
     if (snapshot == null) return false;
     try {
       _restoreSnapshot(snapshot);

@@ -1,5 +1,6 @@
 {
   "@@locale": "pt_BR",
+  "loadFailed": "Não foi possível carregar os dados locais do jogo. Tente novamente.",
   "settingsSaveFailed": "Não foi possível salvar as configurações.",
   "newRecord": "Novo recorde!",
   "bestSaveFailed": "Não foi possível salvar o recorde.",

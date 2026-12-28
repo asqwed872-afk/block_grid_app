@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "loadFailed": "Couldn’t load local game data. Please try again.",
   "settingsSaveFailed": "Couldn’t save settings.",
   "newRecord": "New best!",
   "bestSaveFailed": "Couldn’t save your best score.",

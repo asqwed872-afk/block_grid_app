@@ -32,14 +32,103 @@ Future<void> main() async {
     rng: Random.secure(),
   );
   final settings = AppSettingsController(store: SharedPrefsSettingsStore());
-  await Future.wait([settings.load(), controller.loadBest()]);
-  await controller.loadSavedGame();
-  controller.setDifficultyLevel(_parseDifficulty(settings.adaptiveDifficulty));
-  final audio = AssetGameAudio();
-
   runApp(
-    BlockGridApp(controller: controller, settings: settings, audio: audio),
+    GameStartup(
+      app: BlockGridApp(
+        controller: controller,
+        settings: settings,
+        audio: AssetGameAudio(),
+      ),
+    ),
   );
+}
+
+/// Keep the menu and background saves inactive until local data is readable.
+class GameStartup extends StatefulWidget {
+  const GameStartup({super.key, required this.app});
+
+  final BlockGridApp app;
+
+  @override
+  State<GameStartup> createState() => _GameStartupState();
+}
+
+class _GameStartupState extends State<GameStartup> {
+  late Future<bool> _loading = _load();
+
+  Future<bool> _load() async {
+    final app = widget.app;
+    try {
+      await Future.wait([app.settings.load(), app.controller.loadBest()]);
+      await app.controller.loadSavedGame();
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _loading,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Directionality(
+            textDirection: TextDirection.ltr,
+            child: ColoredBox(
+              color: Color(0xFF18242B),
+              child: Center(
+                child: CircularProgressIndicator(color: Color(0xFF8ADEC5)),
+              ),
+            ),
+          );
+        }
+        if (snapshot.data == true) return widget.app;
+        final settings = widget.app.settings;
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: settings.locale,
+          theme: AppVisuals.themeFor(settings.settings),
+          home: Builder(
+            builder: (context) {
+              final l10n = AppLocalizations.of(context);
+              return Scaffold(
+                body: SafeArea(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.storage_rounded, size: 44),
+                          const SizedBox(height: 16),
+                          Text(
+                            l10n.loadFailed,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 20),
+                          FilledButton.icon(
+                            onPressed: () => setState(() {
+                              _loading = _load();
+                            }),
+                            icon: const Icon(Icons.refresh),
+                            label: Text(l10n.retrySave),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
 }
 
 class BlockGridApp extends StatefulWidget {

@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get loadFailed => 'Couldn’t load local game data. Please try again.';
+
+  @override
   String get settingsSaveFailed => 'Couldn’t save settings.';
 
   @override

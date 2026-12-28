@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @loadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load local game data. Please try again.'**
+  String get loadFailed;
+
   /// No description provided for @settingsSaveFailed.
   ///
   /// In en, this message translates to:

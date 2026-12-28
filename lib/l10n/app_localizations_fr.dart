@@ -10,6 +10,10 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get loadFailed =>
+      'Impossible de charger les données locales du jeu. Réessayez.';
+
+  @override
   String get settingsSaveFailed => 'Impossible d’enregistrer les paramètres.';
 
   @override

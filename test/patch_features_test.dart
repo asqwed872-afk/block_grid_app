@@ -25,11 +25,15 @@ class FakeGameSnapshotStore implements GameSnapshotStore {
   GameSnapshot? stored;
   Completer<void>? blockedSave;
   bool failWrites = false;
+  bool failReads = false;
   int saves = 0;
   int clears = 0;
 
   @override
-  Future<GameSnapshot?> load() async => stored;
+  Future<GameSnapshot?> load() async {
+    if (failReads) throw Exception('Storage unavailable');
+    return stored;
+  }
 
   @override
   Future<void> save(GameSnapshot snapshot) async {
@@ -150,6 +154,47 @@ void main() {
   });
 
   group('game save / resume', () {
+    testWidgets(
+      'a startup read failure allows retry without overwriting the game',
+      (tester) async {
+        final store = FakeGameSnapshotStore();
+        final previous = GameController(gameStore: store);
+        await previous.newGame();
+        previous.score = 173;
+        await previous.saveCurrentGame();
+        final oldGame = store.stored;
+        store.failReads = true;
+        final game = GameController(gameStore: store);
+        await tester.pumpWidget(
+          GameStartup(
+            app: BlockGridApp(
+              controller: game,
+              settings: AppSettingsController(
+                initial: const AppSettings(localeCode: 'ru'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Играть'), findsNothing);
+        expect(find.text('Повторить'), findsOneWidget);
+        expect(store.stored, same(oldGame));
+        await tester.tap(find.text('Повторить'));
+        await tester.pumpAndSettle();
+        expect(find.text('Повторить'), findsOneWidget);
+        store.failReads = false;
+        await tester.tap(find.text('Повторить'));
+        await tester.pumpAndSettle();
+        expect(find.text('Продолжить'), findsOneWidget);
+        expect(find.text('Счёт: 173'), findsOneWidget);
+        expect(store.stored, same(oldGame));
+        await tester.tap(find.text('Продолжить'));
+        await tester.pumpAndSettle();
+        expect(game.score, 173);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
     test(
       'only beating a record counts and old saves do not invent one',
       () async {

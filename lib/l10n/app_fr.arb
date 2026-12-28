@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "loadFailed": "Impossible de charger les données locales du jeu. Réessayez.",
   "settingsSaveFailed": "Impossible d’enregistrer les paramètres.",
   "newRecord": "Nouveau record !",
   "bestSaveFailed": "Impossible d’enregistrer le record.",

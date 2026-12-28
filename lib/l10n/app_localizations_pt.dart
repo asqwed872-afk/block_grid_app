@@ -10,6 +10,10 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get loadFailed =>
+      'Não foi possível carregar os dados locais do jogo. Tenta novamente.';
+
+  @override
   String get settingsSaveFailed => 'Não foi possível guardar as definições.';
 
   @override
@@ -291,6 +295,10 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get loadFailed =>
+      'Não foi possível carregar os dados locais do jogo. Tente novamente.';
 
   @override
   String get settingsSaveFailed => 'Não foi possível salvar as configurações.';

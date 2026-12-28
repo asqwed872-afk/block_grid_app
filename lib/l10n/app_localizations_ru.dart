@@ -10,6 +10,10 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get loadFailed =>
+      'Не удалось загрузить данные игры с устройства. Попробуйте ещё раз.';
+
+  @override
   String get settingsSaveFailed => 'Не удалось сохранить настройки.';
 
   @override
