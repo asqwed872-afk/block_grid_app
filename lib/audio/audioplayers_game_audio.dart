@@ -8,24 +8,35 @@ import 'game_audio.dart';
 class AssetGameAudio implements GameAudio {
   static const _sfxPoolSize = 4;
   static const _musicAsset = 'audio/music.wav';
+  static final _sfxContext = AudioContext(
+    android: const AudioContextAndroid(
+      usageType: AndroidUsageType.game,
+      contentType: AndroidContentType.sonification,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+  );
 
   final List<AudioPlayer> _sfxPool;
   final AudioPlayer _musicPlayer;
   AppSettings _settings = const AppSettings();
-  Future<void> _settingsQueue = Future<void>.value();
+  Future<void> _musicQueue = Future<void>.value();
   int _nextSfx = 0;
   bool _musicStarted = false;
   bool _musicPaused = false;
+  bool _suspended = false;
   bool _disposed = false;
 
-  AssetGameAudio()
-    : _sfxPool = List.generate(
-        _sfxPoolSize,
-        (i) => AudioPlayer(playerId: 'sfx_$i'),
-      ),
-      _musicPlayer = AudioPlayer(playerId: 'music');
+  static AudioPlayer _createPlayer(String id) => AudioPlayer(playerId: id);
 
-  bool get _sfxActive => _settings.sfxEnabled && _settings.sfxVolume > 0;
+  AssetGameAudio({AudioPlayer Function(String) createPlayer = _createPlayer})
+    : _sfxPool = List.generate(_sfxPoolSize, (i) => createPlayer('sfx_$i')),
+      _musicPlayer = createPlayer('music');
+
+  bool get _sfxActive =>
+      !_disposed &&
+      !_suspended &&
+      _settings.sfxEnabled &&
+      _settings.sfxVolume > 0;
 
   String _builtinAsset(GameSoundAction action) {
     switch (action) {
@@ -55,8 +66,12 @@ class AssetGameAudio implements GameAudio {
     _nextSfx++;
     try {
       await player.stop();
-      if (_disposed) return false;
-      await player.play(source, volume: volume.clamp(0.0, 1.0).toDouble());
+      if (_disposed || (volume > 0 && !_sfxActive)) return false;
+      await player.play(
+        source,
+        volume: volume.clamp(0.0, 1.0).toDouble(),
+        ctx: _sfxContext,
+      );
       return true;
     } catch (_) {
       return false;
@@ -85,43 +100,74 @@ class AssetGameAudio implements GameAudio {
   }
 
   @override
-  Future<void> applySettings(AppSettings settings) {
+  Future<void> applySettings(AppSettings settings) async {
+    if (_disposed) return;
+    final wasAudible = _sfxActive;
+    final previous = _settings;
     _settings = settings;
-    if (_disposed) return Future<void>.value();
-    _settingsQueue = _settingsQueue
-        .then((_) => _syncMusic())
-        .catchError((_) {});
-    return _settingsQueue;
+    await Future.wait([
+      if (previous.musicEnabled != settings.musicEnabled ||
+          previous.musicVolume != settings.musicVolume)
+        _queueMusicUpdate(),
+      if (wasAudible &&
+          (!_sfxActive || previous.sfxVolume != settings.sfxVolume))
+        _updatePlayingEffects(),
+    ]);
+  }
+
+  Future<void> _updatePlayingEffects() async {
+    await Future.wait(
+      _sfxPool.map((player) async {
+        try {
+          if (!_sfxActive) {
+            await player.stop();
+          } else if (player.state == PlayerState.playing && player.volume > 0) {
+            await player.setVolume(_settings.sfxVolume);
+          }
+        } catch (_) {
+          // A missing audio output must not interrupt play.
+        }
+      }),
+    );
+  }
+
+  // Settings changes and lifecycle events share one queue. In particular,
+  // finishing an asynchronous start must not undo a later background pause.
+  Future<void> _queueMusicUpdate() {
+    _musicQueue = _musicQueue.then((_) => _syncMusic());
+    return _musicQueue;
   }
 
   Future<void> _syncMusic() async {
     if (_disposed) return;
-    final settings = _settings;
     try {
-      if (settings.musicEnabled) {
-        if (!_musicStarted) {
-          await _musicPlayer.setReleaseMode(ReleaseMode.loop);
-          await _musicPlayer.play(
-            AssetSource(_musicAsset),
-            volume: settings.musicVolume.clamp(0.0, 1.0).toDouble(),
-          );
-          _musicStarted = true;
-          _musicPaused = false;
-        } else if (_musicPaused) {
-          await _musicPlayer.setVolume(
-            settings.musicVolume.clamp(0.0, 1.0).toDouble(),
-          );
-          await _musicPlayer.resume();
-          _musicPaused = false;
-        } else {
-          await _musicPlayer.setVolume(
-            settings.musicVolume.clamp(0.0, 1.0).toDouble(),
-          );
-        }
-      } else if (_musicStarted) {
-        await _musicPlayer.stop();
+      if (!_settings.musicEnabled) {
+        if (_musicStarted) await _musicPlayer.stop();
         _musicStarted = false;
         _musicPaused = false;
+      } else if (_suspended) {
+        if (_musicStarted && !_musicPaused) {
+          await _musicPlayer.pause();
+          _musicPaused = true;
+        }
+      } else if (!_musicStarted) {
+        await _musicPlayer.setReleaseMode(ReleaseMode.loop);
+        if (_disposed || _suspended || !_settings.musicEnabled) return;
+        await _musicPlayer.play(
+          AssetSource(_musicAsset),
+          volume: _settings.musicVolume,
+        );
+        _musicStarted = true;
+        _musicPaused = false;
+      } else {
+        await _musicPlayer.setVolume(_settings.musicVolume);
+        if (_musicPaused &&
+            !_suspended &&
+            !_disposed &&
+            _settings.musicEnabled) {
+          await _musicPlayer.resume();
+          _musicPaused = false;
+        }
       }
     } catch (_) {
       // Missing audio output must never break the game.
@@ -137,10 +183,7 @@ class AssetGameAudio implements GameAudio {
   @override
   Future<void> playCombo(int multiplier) async {
     if (!_sfxActive) return;
-    await _playOnPool(
-      AssetSource('audio/combo.wav'),
-      _settings.sfxVolume,
-    );
+    await _playOnPool(AssetSource('audio/combo.wav'), _settings.sfxVolume);
   }
 
   @override
@@ -152,15 +195,10 @@ class AssetGameAudio implements GameAudio {
     await _playOnPool(AssetSource('audio/click.wav'), _settings.sfxVolume);
   }
 
-  double get _previewVolume {
-    final v = _settings.sfxVolume;
-    return v > 0 ? v : 0.5;
-  }
-
   @override
   Future<bool> previewAction(GameSoundAction action) async {
-    if (_disposed) return false;
-    final volume = _previewVolume;
+    if (!_sfxActive) return false;
+    final volume = _settings.sfxVolume;
     final custom = _customPath(action);
     if (custom.isNotEmpty) {
       try {
@@ -184,7 +222,7 @@ class AssetGameAudio implements GameAudio {
       if (!await File(path).exists()) return false;
       return await _playOnPool(
         DeviceFileSource(path),
-        volume ?? _previewVolume,
+        _sfxActive ? volume ?? _settings.sfxVolume : 0,
       );
     } catch (_) {
       return false;
@@ -193,35 +231,23 @@ class AssetGameAudio implements GameAudio {
 
   @override
   Future<void> pauseMusic() async {
-    if (_disposed || !_musicStarted || _musicPaused) return;
-    try {
-      await _musicPlayer.pause();
-      _musicPaused = true;
-    } catch (_) {
-      // Ignore platform audio errors.
-    }
+    if (_disposed) return;
+    _suspended = true;
+    await Future.wait([_queueMusicUpdate(), _updatePlayingEffects()]);
   }
 
   @override
   Future<void> resumeMusic() async {
-    if (_disposed || !_settings.musicEnabled) return;
-    if (!_musicStarted) {
-      await applySettings(_settings);
-      return;
-    }
-    if (!_musicPaused) return;
-    try {
-      await _musicPlayer.resume();
-      _musicPaused = false;
-    } catch (_) {
-      // Ignore platform audio errors.
-    }
+    if (_disposed) return;
+    _suspended = false;
+    await _queueMusicUpdate();
   }
 
   @override
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    await _musicQueue;
     for (final player in _sfxPool) {
       try {
         await player.dispose();

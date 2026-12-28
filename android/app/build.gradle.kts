@@ -1,6 +1,9 @@
-import java.io.File
-import java.io.FileInputStream
 import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("dev.flutter.flutter-gradle-plugin")
+}
 
 val keystoreProperties = Properties()
 val rootKeyProperties = rootProject.file("../key.properties")
@@ -10,18 +13,21 @@ val keystorePropertiesFile = if (rootKeyProperties.exists()) {
 } else {
     androidKeyProperties
 }
-val hasReleaseSigning = keystorePropertiesFile.exists()
-if (hasReleaseSigning) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+if (keystorePropertiesFile.isFile) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
-if (!hasReleaseSigning && gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }) {
-    throw IllegalStateException("Missing key.properties for release signing (see SIGNING_INSTRUCTIONS.md)")
+val missingSigningFields = listOf("keyAlias", "keyPassword", "storeFile", "storePassword").filter {
+    keystoreProperties.getProperty(it).isNullOrBlank()
 }
-
-plugins {
-    id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
-    id("dev.flutter.flutter-gradle-plugin")
+// Keep the relative path used by the 0.1.1 template working on existing machines.
+val storePath = keystoreProperties.getProperty("storeFile", "").ifBlank { "." }
+val uploadStore = file(if (storePath.startsWith("../keystore/")) storePath.drop(3) else storePath)
+val hasReleaseSigning = missingSigningFields.isEmpty() && uploadStore.isFile
+if (gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }) {
+    check(missingSigningFields.isEmpty()) {
+        "Missing key.properties entries: ${missingSigningFields.joinToString()}. See SIGNING_INSTRUCTIONS.md"
+    }
+    check(uploadStore.isFile) { "Release keystore not found. Check storeFile in key.properties." }
 }
 
 android {
@@ -30,13 +36,7 @@ android {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                // Template uses ../keystore; the keystore lives at android/app/keystore.
-                val configuredStoreFile = keystoreProperties.getProperty("storeFile")
-                storeFile = if (File(configuredStoreFile).isAbsolute) {
-                    File(configuredStoreFile)
-                } else {
-                    rootProject.file("app/" + configuredStoreFile.removePrefix("../"))
-                }
+                storeFile = uploadStore
                 storePassword = keystoreProperties.getProperty("storePassword")
             }
         }

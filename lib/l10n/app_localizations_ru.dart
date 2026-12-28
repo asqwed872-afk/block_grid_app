@@ -85,6 +85,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get languagePortuguese => 'Português';
+
+  @override
   String get languagePortugueseBr => 'Português (Brasil)';
 
   @override
@@ -238,6 +241,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sectionDifficulty => 'Сложность';
+
+  @override
+  String get difficultyHint =>
+      'Адаптация меняет шансы простых и сложных фигур по ходу партии. При выключенной адаптации базовые шансы остаются 50%, 35% и 15% для простых, средних и сложных фигур.';
 
   @override
   String get difficultyOff => 'Выкл.';

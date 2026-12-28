@@ -85,6 +85,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get languagePortuguese => 'Português';
+
+  @override
   String get languagePortugueseBr => 'Português (Brasil)';
 
   @override
@@ -239,6 +242,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sectionDifficulty => 'Difficulté';
+
+  @override
+  String get difficultyHint =>
+      'La difficulté adaptative modifie la fréquence des pièces faciles et difficiles. Sans adaptation, les probabilités de base restent de 50 % pour les pièces faciles, 35 % pour les moyennes et 15 % pour les difficiles.';
 
   @override
   String get difficultyOff => 'Désactivée';

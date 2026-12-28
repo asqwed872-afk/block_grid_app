@@ -45,7 +45,10 @@ class GameController extends ChangeNotifier {
   final GameSnapshotStore? gameStore;
   final Random _rng;
   final PieceGenerator _generator;
-  final DifficultyAdjuster adjuster = DifficultyAdjuster();
+  final DifficultyAdjuster adjuster = DifficultyAdjuster(
+    level: AdaptiveDifficulty.off,
+  );
+  Future<void> _pendingWrite = Future<void>.value();
 
   /// 64 cells, row-major; -1 = empty, otherwise a cosmetic color index.
   List<int> board = List.filled(_n * _n, -1);
@@ -91,8 +94,8 @@ class GameController extends ChangeNotifier {
 
   void tickSecond() {
     if (gameOver || !hasActiveRun) return;
+    // Only the final summary displays time. No board rebuild is needed.
     elapsedSeconds++;
-    notifyListeners();
   }
 
   GameSnapshot _toSnapshot() {
@@ -100,9 +103,7 @@ class GameController extends ChangeNotifier {
       board: List<int>.from(board),
       tray: [
         for (final piece in tray)
-          piece == null
-              ? null
-              : SavedTrayPiece(piece.def.id, piece.colorIndex),
+          piece == null ? null : SavedTrayPiece(piece.def.id, piece.colorIndex),
       ],
       score: score,
       streak: streak,
@@ -122,16 +123,17 @@ class GameController extends ChangeNotifier {
     if (snapshot.board.length != _n * _n || snapshot.tray.length != 3) {
       throw const FormatException('Invalid saved game size');
     }
-    board = List<int>.from(snapshot.board);
-    tray = [
+    final restoredTray = [
       for (final saved in snapshot.tray)
         saved == null
             ? null
             : TrayPiece(PieceCatalog.byId(saved.defId), saved.colorIndex),
     ];
-    if (tray.every((p) => p == null)) {
+    if (restoredTray.every((p) => p == null)) {
       throw const FormatException('Saved tray has no pieces');
     }
+    board = List<int>.from(snapshot.board);
+    tray = restoredTray;
     score = snapshot.score;
     streak = snapshot.streak;
     dealtHandIndex = snapshot.dealtHandIndex;
@@ -155,19 +157,26 @@ class GameController extends ChangeNotifier {
   }
 
   Future<bool> loadSavedGame() async {
-    final snapshot = await gameStore?.load();
+    await _pendingWrite;
+    final GameSnapshot? snapshot;
+    try {
+      snapshot = await gameStore?.load();
+    } catch (_) {
+      // Do not erase an existing save on a transient read failure.
+      return false;
+    }
     if (snapshot == null) return false;
     try {
       _restoreSnapshot(snapshot);
       _checkGameOver();
       if (gameOver) {
-        await _clearStore();
+        await _writeSnapshot(null);
         hasActiveRun = false;
         hasSavedGame = false;
         return false;
       }
     } catch (_) {
-      await _clearStore();
+      await _writeSnapshot(null);
       hasActiveRun = false;
       hasSavedGame = false;
       return false;
@@ -178,40 +187,44 @@ class GameController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> saveCurrentGame() async {
-    if (!hasActiveRun || gameOver) {
-      await clearSavedGame();
-      return;
-    }
-    final snapshot = _toSnapshot();
+  Future<void> saveCurrentGame() {
+    if (gameOver) return clearSavedGame();
+    if (!hasActiveRun) return _pendingWrite;
+    final changed = !hasSavedGame;
     hasSavedGame = true;
-    notifyListeners();
-    try {
-      await gameStore?.save(snapshot);
-    } catch (_) {
-      // A storage failure must not interrupt gameplay.
-    }
+    final write = _writeSnapshot(_toSnapshot());
+    if (changed) notifyListeners();
+    return write;
   }
 
-  Future<void> clearSavedGame() async {
+  Future<void> clearSavedGame() {
     final changed = hasSavedGame;
     hasSavedGame = false;
+    final write = _writeSnapshot(null);
     if (changed) notifyListeners();
-    await _clearStore();
+    return write;
   }
 
-  Future<void> _clearStore() async {
-    try {
-      await gameStore?.clear();
-    } catch (_) {
-      // Ignore storage clear errors.
-    }
+  // Capture the board at the move, then serialize writes so a slow save
+  // cannot resurrect a run after a restart or game over.
+  Future<void> _writeSnapshot(GameSnapshot? snapshot) {
+    final target = gameStore;
+    if (target == null) return _pendingWrite;
+    _pendingWrite = _pendingWrite.then((_) async {
+      try {
+        if (snapshot == null) {
+          await target.clear();
+        } else {
+          await target.save(snapshot);
+        }
+      } catch (_) {
+        // Keep playing in memory and allow the next save to retry.
+      }
+    });
+    return _pendingWrite;
   }
 
-  Future<void> newGame() async {
-    restart();
-    await _clearStore();
-  }
+  Future<void> newGame() => restart();
 
   Future<void> loadBest() async {
     final loaded = await store?.load() ?? 0;
@@ -346,16 +359,14 @@ class GameController extends ChangeNotifier {
       _dealTray();
     }
     _checkGameOver();
-    if (gameOver) {
-      hasActiveRun = false;
-      hasSavedGame = false;
-      unawaited(_clearStore());
-    }
+    hasActiveRun = !gameOver;
+    hasSavedGame = hasActiveRun;
+    unawaited(_writeSnapshot(gameOver ? null : _toSnapshot()));
     notifyListeners();
     return true;
   }
 
-  void restart() {
+  Future<void> restart() {
     board = List.filled(_n * _n, -1);
     tray = [null, null, null];
     score = 0;
@@ -377,7 +388,9 @@ class GameController extends ChangeNotifier {
     adjuster.reset();
     _dealTray();
     _checkGameOver();
+    final write = _writeSnapshot(null);
     notifyListeners();
+    return write;
   }
 
   void _dealTray() {

@@ -11,6 +11,7 @@ import '../game/settings_controller.dart';
 import '../l10n/app_localizations.dart';
 import 'app_background.dart';
 import 'board_view.dart';
+import 'run_summary_screen.dart';
 
 // Ghost is drawn this far above the finger so the finger never hides the target.
 const _ghostLift = 80.0;
@@ -34,7 +35,8 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
+class _GameScreenState extends State<GameScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _stackKey = GlobalKey();
   final _boardKey = GlobalKey();
   final _slotKeys = [GlobalKey(), GlobalKey(), GlobalKey()];
@@ -44,7 +46,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   PlacementPreview? _preview;
   double _cellSize = 40;
   bool _showPopup = false;
-  int _popupId = 0;
+  Timer? _popupTimer;
 
   // Invalid-return animation: ghost shrinks back into its tray slot.
   late final AnimationController _returnCtrl =
@@ -73,14 +75,34 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _runTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) _c.tickSecond();
-    });
+    WidgetsBinding.instance.addObserver(this);
+    _syncTimer(WidgetsBinding.instance.lifecycleState);
+  }
+
+  void _syncTimer(AppLifecycleState? state) {
+    _runTimer?.cancel();
+    if (state != null && state != AppLifecycleState.resumed) return;
+    if (!_c.hasActiveRun || _c.gameOver) return;
+    _runTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _c.tickSecond(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _syncTimer(state);
+    if (state != AppLifecycleState.resumed && _dragSlot != null) {
+      // Discard the preview so a pointer-up after resume cannot place a piece.
+      _endDrag(place: false);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _runTimer?.cancel();
+    _popupTimer?.cancel();
     _returnCtrl.dispose();
     super.dispose();
   }
@@ -169,26 +191,28 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     if (_c.place(slot, preview.anchorRow, preview.anchorCol)) {
       _playGameSounds();
       _hapticAfterPlacement();
-      final id = ++_popupId;
+      _popupTimer?.cancel();
+      if (_c.gameOver) {
+        _runTimer?.cancel();
+        return;
+      }
       setState(() => _showPopup = true);
-      unawaited(
-        Future<void>.delayed(const Duration(milliseconds: 1400), () {
-          if (mounted && _popupId == id) setState(() => _showPopup = false);
-        }),
-      );
+      _popupTimer = Timer(const Duration(milliseconds: 1400), () {
+        setState(() => _showPopup = false);
+      });
     }
   }
 
   void _playClick() {
-    if (widget.settings.sfxEnabled) {
+    if (widget.settings.sfxAudible) {
       widget.audio.playClick();
     }
   }
 
   void _startNewGame() {
     _playClick();
+    _popupTimer?.cancel();
     setState(() {
-      _popupId++;
       _returnCtrl.stop();
       _showPopup = false;
       _returnPiece = null;
@@ -200,10 +224,16 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       _preview = null;
     });
     unawaited(_c.newGame());
+    _syncTimer(WidgetsBinding.instance.lifecycleState);
+  }
+
+  void _returnToMenu() {
+    _playClick();
+    widget.onMenu?.call();
   }
 
   void _playGameSounds() {
-    if (!widget.settings.sfxEnabled) return;
+    if (!widget.settings.sfxAudible) return;
     widget.audio.playPlace();
     if (_c.lastLines > 0) {
       widget.audio.playClear();
@@ -227,11 +257,46 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     }
   }
 
+  Widget _scoreColumn(String label, int value, Color color) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 13,
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$value',
+              style: TextStyle(
+                color: color,
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([_c, widget.settings]),
       builder: (context, _) {
+        if (_c.gameOver) {
+          return RunSummaryScreen(
+            game: _c,
+            animationsEnabled: widget.settings.animationsEnabled,
+            onPlayAgain: _startNewGame,
+            onMenu: widget.onMenu == null ? null : _returnToMenu,
+          );
+        }
         final l10n = AppLocalizations.of(context);
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
@@ -247,80 +312,64 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                       child: Column(
                         children: [
                           Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      l10n.score,
-                                      style: TextStyle(
-                                        color: scheme.onSurfaceVariant,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${_c.score}',
-                                      style: TextStyle(
-                                        color: scheme.onSurface,
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              _scoreColumn(
+                                l10n.score,
+                                _c.score,
+                                scheme.onSurface,
                               ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      l10n.best,
-                                      style: TextStyle(
-                                        color: scheme.onSurfaceVariant,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${_c.best}',
-                                      style: TextStyle(
-                                        color: AppVisuals.bestScoreColor(context),
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              FilledButton(
-                                onPressed: _startNewGame,
-                                child: Text(l10n.restart),
+                              const SizedBox(width: 12),
+                              _scoreColumn(
+                                l10n.best,
+                                _c.best,
+                                AppVisuals.bestScoreColor(context),
                               ),
                             ],
                           ),
-                          if (widget.onMenu != null && !_c.gameOver)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: () {
-                                  _playClick();
-                                  widget.onMenu!();
-                                },
-                                icon: const Icon(Icons.home_outlined, size: 18),
-                                label: Text(l10n.backToMenu),
-                                style: TextButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              if (widget.onMenu != null) ...[
+                                Expanded(
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: _returnToMenu,
+                                    icon: const Icon(
+                                      Icons.home_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      l10n.backToMenu,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
                                   ),
-                                  minimumSize: const Size(0, 32),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _startNewGame,
+                                  icon: const Icon(
+                                    Icons.replay_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    l10n.restart,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -376,26 +425,28 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 ),
                 if (_showPopup && _c.lastGained > 0)
                   Positioned(
-                    top: 84,
+                    top: 108,
                     left: 0,
                     right: 0,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade700,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          _c.lastMultiplier >= 2
-                              ? '+${_c.lastGained}  ${l10n.comboLabel(_c.lastMultiplier)}'
-                              : '+${_c.lastGained}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade700,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _c.lastMultiplier >= 2
+                                ? '+${_c.lastGained}  ${l10n.comboLabel(_c.lastMultiplier)}'
+                                : '+${_c.lastGained}',
+                            style: const TextStyle(
+                              color: Color(0xFF10212E),
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
@@ -442,159 +493,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
-                if (_c.gameOver)
-                  Positioned.fill(
-                    child: widget.settings.animationsEnabled
-                        ? TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 1),
-                            duration: const Duration(milliseconds: 250),
-                            curve: Curves.easeOut,
-                            builder: (context, t, child) => Opacity(
-                              opacity: t,
-                              child: Transform.translate(
-                                offset: Offset(0, 12 * (1 - t)),
-                                child: child,
-                              ),
-                            ),
-                            child: _gameOverOverlay(l10n),
-                          )
-                        : _gameOverOverlay(l10n),
-                  ),
               ],
             ),
           ),
         );
       },
-    );
-  }
-
-  String _formatTime(int totalSeconds) {
-    final minutes = totalSeconds ~/ 60;
-    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
-
-  Widget _summaryRow(String text) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 15),
-    ),
-  );
-
-  Widget _gameOverOverlay(AppLocalizations l10n) {
-    final accent = Colors.amber.shade300;
-    return ColoredBox(
-      color: const Color(0xE60B141C),
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF183247), Color(0xFF10212E)],
-                ),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: accent.withValues(alpha: 0.35)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 24,
-                    offset: Offset(0, 12),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l10n.gameOver,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xB3FFFFFF),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.runSummaryTitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    l10n.scoreValue(_c.score),
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.bestValue(_c.best),
-                    style: const TextStyle(
-                      color: Color(0xE6FFFFFF),
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(height: 1, color: const Color(0x33FFFFFF)),
-                  const SizedBox(height: 12),
-                  _summaryRow(l10n.summaryLines(_c.linesCleared)),
-                  _summaryRow(l10n.summaryMaxCombo(_c.maxCombo)),
-                  _summaryRow(l10n.summaryTime(_formatTime(_c.elapsedSeconds))),
-                  _summaryRow(l10n.summaryPieces(_c.piecesPlaced)),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _startNewGame,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 50),
-                        backgroundColor: accent,
-                        foregroundColor: const Color(0xFF10212E),
-                        textStyle: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      child: Text(l10n.playAgain),
-                    ),
-                  ),
-                  if (widget.onMenu != null)
-                    SizedBox(
-                      width: double.infinity,
-                      child: TextButton(
-                        onPressed: () {
-                          _playClick();
-                          widget.onMenu!();
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xE6FFFFFF),
-                          minimumSize: const Size(0, 46),
-                        ),
-                        child: Text(l10n.backToMenu),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 

@@ -1,0 +1,122 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:block_grid_app/audio/audioplayers_game_audio.dart';
+import 'package:block_grid_app/game/settings_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Player extends Fake implements AudioPlayer {
+  @override
+  PlayerState state = PlayerState.stopped;
+  @override
+  double volume = 1;
+  final List<String> assets = [];
+  final started = Completer<void>();
+  Completer<void>? loading;
+
+  @override
+  Future<void> setReleaseMode(ReleaseMode releaseMode) async {
+    expect(releaseMode, ReleaseMode.loop);
+  }
+
+  @override
+  Future<void> play(
+    Source source, {
+    double? volume,
+    double? balance,
+    AudioContext? ctx,
+    Duration? position,
+    PlayerMode? mode,
+  }) async {
+    if (!started.isCompleted) started.complete();
+    if (loading != null) await loading!.future;
+    assets.add((source as AssetSource).path);
+    this.volume = volume ?? this.volume;
+    state = PlayerState.playing;
+  }
+
+  @override
+  Future<void> setVolume(double volume) async => this.volume = volume;
+
+  @override
+  Future<void> pause() async => state = PlayerState.paused;
+
+  @override
+  Future<void> resume() async => state = PlayerState.playing;
+
+  @override
+  Future<void> stop() async => state = PlayerState.stopped;
+
+  @override
+  Future<void> dispose() async => state = PlayerState.disposed;
+}
+
+void main() {
+  late Map<String, _Player> players;
+  late AssetGameAudio audio;
+  late _Player music;
+
+  setUp(() {
+    players = {};
+    audio = AssetGameAudio(createPlayer: (id) => players[id] = _Player());
+    music = players['music']!;
+  });
+  tearDown(() => audio.dispose());
+
+  test(
+    'a background event during playback startup wins over the start',
+    () async {
+      const enabled = AppSettings(musicEnabled: true);
+      music.loading = Completer<void>();
+      final start = audio.applySettings(enabled);
+      await music.started.future;
+      final pause = audio.pauseMusic();
+      music.loading!.complete();
+      await Future.wait([start, pause]);
+      expect(music.state, PlayerState.paused);
+
+      await audio.applySettings(enabled.copyWith(musicVolume: 0.6));
+      expect(music.state, PlayerState.paused);
+      await audio.resumeMusic();
+      expect(music.state, PlayerState.playing);
+      expect(music.assets, ['audio/music.wav']);
+      expect(music.volume, 0.6);
+      await audio.applySettings(enabled.copyWith(musicVolume: 0.1));
+      expect(music.volume, 0.1);
+      await audio.applySettings(const AppSettings());
+      expect(music.state, PlayerState.stopped);
+      await audio.resumeMusic();
+      expect(music.state, PlayerState.stopped);
+    },
+  );
+
+  test(
+    'music stays silent until foreground and effects respect mute',
+    () async {
+      const enabled = AppSettings(musicEnabled: true);
+      await audio.pauseMusic();
+      await audio.applySettings(enabled);
+      await audio.playPlace();
+      expect(players.values.expand((p) => p.assets), isEmpty);
+      await audio.resumeMusic();
+      expect(music.state, PlayerState.playing);
+      await audio.playPlace();
+      final effect = players['sfx_0']!;
+      expect(effect.assets, ['audio/place.wav']);
+      await audio.applySettings(enabled.copyWith(sfxVolume: 0.2));
+      expect(effect.volume, 0.2);
+      await audio.applySettings(enabled.copyWith(sfxEnabled: false));
+      expect(effect.state, PlayerState.stopped);
+      await audio.playClick();
+      await audio.applySettings(enabled.copyWith(sfxVolume: 0));
+      await audio.playCombo(2);
+      expect(players.values.expand((p) => p.assets), hasLength(2));
+      expect(music.state, PlayerState.playing);
+      await audio.dispose();
+      expect(
+        players.values.every((p) => p.state == PlayerState.disposed),
+        isTrue,
+      );
+    },
+  );
+}

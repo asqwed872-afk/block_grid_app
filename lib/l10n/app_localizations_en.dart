@@ -85,6 +85,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get languagePortuguese => 'Português';
+
+  @override
   String get languagePortugueseBr => 'Português (Brasil)';
 
   @override
@@ -237,6 +240,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectionDifficulty => 'Difficulty';
+
+  @override
+  String get difficultyHint =>
+      'Adaptive difficulty changes how often easy and hard pieces appear during a run. With it off, the base odds stay at 50% easy, 35% medium and 15% hard.';
 
   @override
   String get difficultyOff => 'Off';

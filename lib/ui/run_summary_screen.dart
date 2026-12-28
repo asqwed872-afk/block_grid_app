@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../game/game_controller.dart';
+import '../l10n/app_localizations.dart';
+
+/// Replaces the playfield so its actions and drag targets leave the widget tree.
+class RunSummaryScreen extends StatelessWidget {
+  final GameController game;
+  final bool animationsEnabled;
+  final VoidCallback onPlayAgain;
+  final VoidCallback? onMenu;
+
+  const RunSummaryScreen({
+    super.key,
+    required this.game,
+    required this.animationsEnabled,
+    required this.onPlayAgain,
+    this.onMenu,
+  });
+
+  static const _gold = Color(0xFFFFD570);
+  static const _mint = Color(0xFF8ADEC5);
+  static const _ink = Color(0xFF10212E);
+
+  String get _time {
+    final seconds = game.elapsedSeconds;
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  Widget _stat(IconData icon, String label) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      children: [
+        Icon(icon, size: 21, color: _mint),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: Colors.white, fontSize: 16),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final summary = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.gameOver,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: _mint,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1.1,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.runSummaryTitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 27,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            l10n.scoreValue(game.score),
+            style: const TextStyle(
+              color: _gold,
+              fontSize: 39,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.emoji_events_outlined, color: _gold, size: 20),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                l10n.bestValue(game.best),
+                style: const TextStyle(color: Colors.white, fontSize: 17),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0x661F4055),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0x3394DCCC)),
+          ),
+          child: Column(
+            children: [
+              _stat(
+                Icons.view_headline_rounded,
+                l10n.summaryLines(game.linesCleared),
+              ),
+              _stat(Icons.bolt_rounded, l10n.summaryMaxCombo(game.maxCombo)),
+              _stat(Icons.timer_outlined, l10n.summaryTime(_time)),
+              _stat(
+                Icons.grid_view_rounded,
+                l10n.summaryPieces(game.piecesPlaced),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          onPressed: onPlayAgain,
+          icon: const Icon(Icons.replay_rounded),
+          label: Text(l10n.playAgain, textAlign: TextAlign.center),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 54),
+            backgroundColor: _gold,
+            foregroundColor: _ink,
+            textStyle: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        if (onMenu != null) ...[
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: onMenu,
+            icon: const Icon(Icons.home_outlined, size: 20),
+            label: Text(l10n.backToMenu, textAlign: TextAlign.center),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 48),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: _ink,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF1A3D4A), _ink, Color(0xFF0B171F)],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 20,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
+                  child: animationsEnabled
+                      ? TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: 1),
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOut,
+                          builder: (context, t, child) => Opacity(
+                            opacity: t,
+                            child: Transform.translate(
+                              offset: Offset(0, 12 * (1 - t)),
+                              child: child,
+                            ),
+                          ),
+                          child: summary,
+                        )
+                      : summary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

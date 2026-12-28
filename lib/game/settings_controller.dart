@@ -9,10 +9,8 @@ class AppSettingsController extends ChangeNotifier {
   final SettingsStore? store;
   AppSettings _settings;
 
-  AppSettingsController({
-    this.store,
-    AppSettings initial = const AppSettings(),
-  }) : _settings = initial;
+  AppSettingsController({this.store, AppSettings initial = const AppSettings()})
+    : _settings = initial;
 
   AppSettings get settings => _settings;
   bool get hapticsEnabled => _settings.hapticsEnabled;
@@ -20,6 +18,7 @@ class AppSettingsController extends ChangeNotifier {
   bool get previewLinesEnabled => _settings.previewLinesEnabled;
   String get localeCode => _settings.localeCode;
   bool get sfxEnabled => _settings.sfxEnabled;
+  bool get sfxAudible => sfxEnabled && sfxVolume > 0;
   bool get musicEnabled => _settings.musicEnabled;
   double get sfxVolume => _settings.sfxVolume;
   double get musicVolume => _settings.musicVolume;
@@ -39,6 +38,7 @@ class AppSettingsController extends ChangeNotifier {
       case 'ru':
       case 'en':
       case 'es':
+      case 'pt':
       case 'de':
       case 'fr':
         return Locale(_settings.localeCode);
@@ -118,15 +118,20 @@ class AppSettingsController extends ChangeNotifier {
 
   Future<void> setAdaptiveDifficulty(String value) => _apply(
     _settings.copyWith(
-      adaptiveDifficulty: AppSettings.supportedAdaptiveDifficulties.contains(
-        value,
-      )
+      adaptiveDifficulty:
+          AppSettings.supportedAdaptiveDifficulties.contains(value)
           ? value
           : 'off',
     ),
   );
 
-  Future<void> persist() async => store?.save(_settings);
+  Future<void> persist() async {
+    try {
+      await store?.save(_settings);
+    } catch (_) {
+      // The settings remain active in memory. Retry when the app is paused.
+    }
+  }
 
   Future<void> selectTheme(String value) {
     if (!AppSettings.supportedThemeCodes.contains(value)) {
@@ -160,6 +165,6 @@ class AppSettingsController extends ChangeNotifier {
   Future<void> _apply(AppSettings next) async {
     _settings = next;
     notifyListeners();
-    await store?.save(next);
+    await persist();
   }
 }

@@ -35,7 +35,6 @@ Future<void> main() async {
   await controller.loadSavedGame();
   controller.setDifficultyLevel(_parseDifficulty(settings.adaptiveDifficulty));
   final audio = AssetGameAudio();
-  await audio.applySettings(settings.settings);
 
   runApp(
     BlockGridApp(controller: controller, settings: settings, audio: audio),
@@ -60,11 +59,16 @@ class BlockGridApp extends StatefulWidget {
 
 class _BlockGridAppState extends State<BlockGridApp>
     with WidgetsBindingObserver {
+  bool _inBackground = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.settings.addListener(_syncAudio);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _inBackground = state != null && state != AppLifecycleState.resumed;
+    if (_inBackground) unawaited(widget.audio.pauseMusic());
     unawaited(widget.audio.applySettings(widget.settings.settings));
   }
 
@@ -84,22 +88,27 @@ class _BlockGridAppState extends State<BlockGridApp>
       widget.settings.addListener(_syncAudio);
     }
     if (oldWidget.audio != widget.audio) {
-      unawaited(widget.audio.applySettings(widget.settings.settings));
+      unawaited(oldWidget.audio.dispose());
+      if (_inBackground) unawaited(widget.audio.pauseMusic());
+    }
+    if (oldWidget.audio != widget.audio ||
+        oldWidget.settings != widget.settings) {
+      _syncAudio();
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.paused:
-      case AppLifecycleState.inactive:
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.detached:
-        unawaited(widget.controller.saveCurrentGame());
-        unawaited(widget.settings.persist());
-        unawaited(widget.audio.pauseMusic());
-      case AppLifecycleState.resumed:
-        unawaited(widget.audio.resumeMusic());
+    // Android usually emits inactive, hidden and paused for a single exit.
+    final background = state != AppLifecycleState.resumed;
+    if (_inBackground == background) return;
+    _inBackground = background;
+    if (background) {
+      unawaited(widget.audio.pauseMusic());
+      unawaited(widget.controller.saveCurrentGame());
+      unawaited(widget.settings.persist());
+    } else {
+      unawaited(widget.audio.resumeMusic());
     }
   }
 
@@ -142,7 +151,7 @@ class _BlockGridAppState extends State<BlockGridApp>
   }
 }
 
-/// Menu <-> game navigation. Starting from the menu starts a new run.
+/// The menu can resume the current run or replace it with a new one.
 class AppRoot extends StatefulWidget {
   final GameController controller;
   final AppSettingsController settings;
@@ -159,8 +168,11 @@ class AppRoot extends StatefulWidget {
   State<AppRoot> createState() => _AppRootState();
 }
 
-AdaptiveDifficulty _parseDifficulty(String code) => AdaptiveDifficulty.values
-    .firstWhere((level) => level.name == code, orElse: () => AdaptiveDifficulty.off);
+AdaptiveDifficulty _parseDifficulty(String code) =>
+    AdaptiveDifficulty.values.firstWhere(
+      (level) => level.name == code,
+      orElse: () => AdaptiveDifficulty.off,
+    );
 
 class _AppRootState extends State<AppRoot> {
   bool _inMenu = true;
@@ -194,6 +206,12 @@ class _AppRootState extends State<AppRoot> {
     );
   }
 
+  void _returnToMenu() {
+    if (_inMenu) return;
+    unawaited(widget.controller.saveCurrentGame());
+    setState(() => _inMenu = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -203,7 +221,7 @@ class _AppRootState extends State<AppRoot> {
           return MenuScreen(
             best: widget.controller.best,
             audio: widget.audio,
-            sfxEnabled: widget.settings.sfxEnabled,
+            sfxEnabled: widget.settings.sfxAudible,
             hasSavedGame: widget.controller.hasSavedGame,
             onContinue: widget.controller.hasSavedGame
                 ? () => setState(() => _inMenu = false)
@@ -225,14 +243,17 @@ class _AppRootState extends State<AppRoot> {
             },
           );
         }
-        return GameScreen(
-          controller: widget.controller,
-          settings: widget.settings,
-          audio: widget.audio,
-          onMenu: () {
-            unawaited(widget.controller.saveCurrentGame());
-            setState(() => _inMenu = true);
+        return PopScope<void>(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _returnToMenu();
           },
+          child: GameScreen(
+            controller: widget.controller,
+            settings: widget.settings,
+            audio: widget.audio,
+            onMenu: _returnToMenu,
+          ),
         );
       },
     );

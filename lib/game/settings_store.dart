@@ -43,16 +43,13 @@ class AppSettings {
     'ru',
     'en',
     'es',
+    'pt',
     'pt_BR',
     'de',
     'fr',
   ];
 
-  static const List<String> supportedThemeCodes = [
-    'dark',
-    'light',
-    'gradient',
-  ];
+  static const List<String> supportedThemeCodes = ['dark', 'light', 'gradient'];
 
   static const List<String> supportedAdaptiveDifficulties = [
     'off',
@@ -88,12 +85,9 @@ class AppSettings {
       musicVolume: musicVolume ?? this.musicVolume,
       adaptiveDifficulty: adaptiveDifficulty ?? this.adaptiveDifficulty,
       themeCode: themeCode ?? this.themeCode,
-      customBackgroundPath:
-          customBackgroundPath ?? this.customBackgroundPath,
-      customPlaceSoundPath:
-          customPlaceSoundPath ?? this.customPlaceSoundPath,
-      customClearSoundPath:
-          customClearSoundPath ?? this.customClearSoundPath,
+      customBackgroundPath: customBackgroundPath ?? this.customBackgroundPath,
+      customPlaceSoundPath: customPlaceSoundPath ?? this.customPlaceSoundPath,
+      customClearSoundPath: customClearSoundPath ?? this.customClearSoundPath,
       customLoseSoundPath: customLoseSoundPath ?? this.customLoseSoundPath,
     );
   }
@@ -199,55 +193,33 @@ class SharedPrefsSettingsStore implements SettingsStore {
   @override
   Future<void> save(AppSettings settings) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(
-      GameConfig.settingsHapticsKey,
-      settings.hapticsEnabled,
-    );
-    await prefs.setBool(
-      GameConfig.settingsAnimationsKey,
-      settings.animationsEnabled,
-    );
-    await prefs.setBool(
-      GameConfig.settingsPreviewLinesKey,
-      settings.previewLinesEnabled,
-    );
-    await prefs.setString(
-      GameConfig.settingsLocaleKey,
-      settings.localeCode,
-    );
-    await prefs.setBool(GameConfig.settingsSfxEnabledKey, settings.sfxEnabled);
-    await prefs.setBool(
-      GameConfig.settingsMusicEnabledKey,
-      settings.musicEnabled,
-    );
-    await prefs.setDouble(
-      GameConfig.settingsSfxVolumeKey,
-      settings.sfxVolume,
-    );
-    await prefs.setDouble(
-      GameConfig.settingsMusicVolumeKey,
-      settings.musicVolume,
-    );
-    await prefs.setString(
-      GameConfig.settingsAdaptiveDifficultyKey,
-      settings.adaptiveDifficulty,
-    );
-    await prefs.setString(GameConfig.settingsThemeKey, settings.themeCode);
-    await prefs.setString(
-      GameConfig.settingsCustomBackgroundKey,
-      settings.customBackgroundPath,
-    );
-    await prefs.setString(
-      GameConfig.settingsCustomPlaceSoundKey,
-      settings.customPlaceSoundPath,
-    );
-    await prefs.setString(
-      GameConfig.settingsCustomClearSoundKey,
-      settings.customClearSoundPath,
-    );
-    await prefs.setString(
-      GameConfig.settingsCustomLoseSoundKey,
-      settings.customLoseSoundPath,
-    );
+    // A slider can emit many updates. Submit changed keys together so a
+    // previous drag position cannot overwrite a newer value between awaits.
+    final values = <String, Object>{
+      GameConfig.settingsHapticsKey: settings.hapticsEnabled,
+      GameConfig.settingsAnimationsKey: settings.animationsEnabled,
+      GameConfig.settingsPreviewLinesKey: settings.previewLinesEnabled,
+      GameConfig.settingsLocaleKey: settings.localeCode,
+      GameConfig.settingsSfxEnabledKey: settings.sfxEnabled,
+      GameConfig.settingsMusicEnabledKey: settings.musicEnabled,
+      GameConfig.settingsSfxVolumeKey: settings.sfxVolume,
+      GameConfig.settingsMusicVolumeKey: settings.musicVolume,
+      GameConfig.settingsAdaptiveDifficultyKey: settings.adaptiveDifficulty,
+      GameConfig.settingsThemeKey: settings.themeCode,
+      GameConfig.settingsCustomBackgroundKey: settings.customBackgroundPath,
+      GameConfig.settingsCustomPlaceSoundKey: settings.customPlaceSoundPath,
+      GameConfig.settingsCustomClearSoundKey: settings.customClearSoundPath,
+      GameConfig.settingsCustomLoseSoundKey: settings.customLoseSoundPath,
+    };
+    await Future.wait([
+      for (final entry in values.entries)
+        if (prefs.get(entry.key) != entry.value)
+          switch (entry.value) {
+            final bool value => prefs.setBool(entry.key, value),
+            final double value => prefs.setDouble(entry.key, value),
+            final String value => prefs.setString(entry.key, value),
+            _ => throw StateError('Unsupported preference type'),
+          },
+    ]);
   }
 }

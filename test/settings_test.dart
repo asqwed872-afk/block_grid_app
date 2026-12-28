@@ -420,12 +420,13 @@ void main() {
     expect(find.text('Тёмная'), findsOneWidget);
     expect(find.text('Светлая'), findsOneWidget);
     expect(find.text('Градиент'), findsOneWidget);
+    await scrollTo('Выбрать фон');
     expect(find.text('Выбрать фон'), findsOneWidget);
     await scrollTo('Сбросить рекорд');
     expect(find.text('Данные'), findsOneWidget);
-    await scrollTo('Версия 0.1.1');
+    await scrollTo('Версия $appVersion');
     expect(find.text('О приложении'), findsOneWidget);
-    expect(find.text('Версия 0.1.1'), findsOneWidget);
+    expect(find.text('Версия $appVersion'), findsOneWidget);
   });
 
   testWidgets('manual language override updates UI and System is default', (

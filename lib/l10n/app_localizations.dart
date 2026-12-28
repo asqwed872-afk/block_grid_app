@@ -245,6 +245,12 @@ abstract class AppLocalizations {
   /// **'Español'**
   String get languageSpanish;
 
+  /// No description provided for @languagePortuguese.
+  ///
+  /// In en, this message translates to:
+  /// **'Português'**
+  String get languagePortuguese;
+
   /// No description provided for @languagePortugueseBr.
   ///
   /// In en, this message translates to:
@@ -520,6 +526,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Difficulty'**
   String get sectionDifficulty;
+
+  /// No description provided for @difficultyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptive difficulty changes how often easy and hard pieces appear during a run. With it off, the base odds stay at 50% easy, 35% medium and 15% hard.'**
+  String get difficultyHint;
 
   /// No description provided for @difficultyOff.
   ///

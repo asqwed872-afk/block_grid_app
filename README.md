@@ -2,9 +2,11 @@
 
 **Block Grid** is an offline, ad-free 8×8 block puzzle game for Android, written in Flutter. Place three-piece trays on the board, clear full rows and columns, build combos, and chase your best score.
 
-🌐 [Русский](README.ru.md)
+[Download the Android APK](https://github.com/asqwed872-afk/block_grid_app/releases/latest/download/app-release.apk) · [Release notes](https://github.com/asqwed872-afk/block_grid_app/releases/latest) · [Русский](README.ru.md)
 
-## Screenshots
+## Block Grid 0.1.2
+
+Every successful move is saved locally. Use **Menu** or Android Back to pause, then choose **Continue** to pick up where you left off. The new summary shows only the time spent playing.
 
 | Main menu | Gameplay | Run summary |
 | --- | --- | --- |
@@ -16,7 +18,7 @@
 - Pieces cannot be rotated, reflected, or undone.
 - Drag a piece onto empty cells. A placement is valid only when every cell of the piece fits inside the board and does not overlap existing blocks.
 - When all three pieces from a tray are placed, a new tray of three is dealt.
-- Complete rows and columns clear at the same time. Intersections are cleared once and count as one line.
+- Complete rows and columns clear at the same time. A row and a column count as two lines. Their shared cell clears once.
 - A run ends immediately when none of the remaining tray pieces can be placed anywhere on the board. There is no redraw or rescue.
 
 ## Fair random
@@ -35,7 +37,7 @@
 
 ## Saving, resuming, and run summary
 
-- The unfinished board, remaining tray, score, combo, hand index, difficulty-adjuster counters, elapsed time, and run stats are saved locally when you return to the menu or the app goes to the background/close.
+- The game saves the board, remaining tray, score, combo, hand index, difficulty counters, elapsed time and run statistics after each valid move, on return to the menu and when the app goes into the background. Use **Menu** or Android Back to pause. Time spent in the menu or in the background is excluded.
 - If an unfinished run is saved, the main menu offers **Continue** next to **Play**. **Play** starts a fresh run and clears the saved one.
 - When no remaining tray piece fits, the run ends and a dark **Run summary** screen shows final score, best score, lines cleared, max combo, run time, and pieces placed, with **Play again** and **Menu** buttons. Finished runs are never auto-resumed.
 
@@ -50,11 +52,11 @@ Open **Settings** from the main menu to change:
 - **Music** — on/off and volume (0–100%), with a calm built-in looping track. Music is off by default so the first launch stays quiet.
 - **Custom sounds** — choose local MP3, WAV, OGG, or M4A files (up to 5 MB) for placement, line clear, and game over; preview them and reset any action to the standard sound. Files are copied to private app storage; broken files show an error and keep the previous sound.
 - **Difficulty** — Off (default, base odds only), Weak, Medium, or Strong adaptive class-probability correction. The selected level is saved locally.
-- **Language** — System (follow the phone), Russian, English, Spanish, Portuguese (Brazil), German, or French. Changes apply immediately.
+- **Language** — System (follow the phone), Russian, English, Spanish, Portuguese, Brazilian Portuguese, German, or French. Changes apply immediately.
 - **Appearance** — Dark (default), Light, or Gradient theme, plus an optional custom background image chosen from JPG, PNG, or WebP (up to 10 MB). The image is resized, copied to private app storage, scaled without distortion with a dark readability overlay, and can be removed to return to the selected built-in theme. Choosing a built-in theme also returns to that theme and removes the custom background.
 - **Reset best score** — asks for confirmation and clears only the best score; settings, theme, and custom files are kept.
 
-The About section shows the app version (`0.1.1`). All settings persist locally. The built-in audio files are reproducible from source via `python tool/generate_audio.py` into `assets/audio/`.
+The About section shows version `0.1.2`. All settings persist locally. Run `python tool/generate_audio.py` to recreate the built-in audio files in `assets/audio/`.
 
 ## Languages
 
@@ -100,17 +102,21 @@ Requires an installed Android SDK and a configured `android/local.properties` fo
 
 Release builds read signing data from `key.properties` (checked in the project root first, then in `android/`). Real keystores and passwords are local secrets and are excluded by `.gitignore`.
 
-1. Create a keystore (for example with `keytool` from your JDK). If you want separate store and key passwords, use `-storetype JKS` because PKCS12 ignores a different key password:
+To update 0.1.1, reuse its signing key. If the keystore and `key.properties` are already configured, skip to step 3. Build `0.1.2+3` keeps the package ID `com.asqwed872.blockgrid`.
+
+1. Only for a first independent build without an existing key, create the `android/app/keystore` directory and run the following command from the project root.
 
    ```powershell
    keytool -genkeypair -v -storetype JKS -keystore android/app/keystore/block_grid_upload.keystore -alias block_grid_key -keyalg RSA -keysize 2048 -validity 10000
    ```
 
-2. Copy `android/key.properties.template` to `key.properties` in the project root (or rename it next to the template in `android/`). Replace `storePassword` and `keyPassword` with your real passwords; keep `keyAlias=block_grid_key` and `storeFile=../keystore/block_grid_upload.keystore` for the keystore path above.
+2. Copy `android/key.properties.template` to `key.properties` in the project root. Fill in `storePassword` and `keyPassword`. For the key in step 1, keep `keyAlias=block_grid_key` and `storeFile=keystore/block_grid_upload.keystore`. The old path `../keystore/block_grid_upload.keystore` also works.
 3. Run `flutter build apk --release` from the project root. The APK is signed with the configured release key. See [SIGNING_INSTRUCTIONS.md](SIGNING_INSTRUCTIONS.md) for a short checklist.
 4. Back up the keystore and `key.properties`; never commit them or send them in chat. If they are lost, updates under the same application ID become impossible and the app must be reinstalled with data loss.
 
 ## Installing the APK
+
+Install 0.1.2 directly over 0.1.1. Uninstalling the game removes local progress. Android automatic backup is disabled.
 
 1. Copy `app-release.apk` to your Android phone.
 2. Allow installation from unknown sources for the file manager or browser you use.
@@ -130,7 +136,7 @@ Because Early Access APKs are distributed directly and are not published on Goog
 
 ## Reporting bugs
 
-Please report bugs and suggest improvements through [GitHub Issues](https://github.com/asqwed872-afk/block_grid_app/issues). Include your phone model, Android version, app version (`0.1.1`), system language, and steps to reproduce the issue.
+Please report bugs and suggest improvements through [GitHub Issues](https://github.com/asqwed872-afk/block_grid_app/issues). Include your phone model, Android version, app version from Settings, system language, and steps to reproduce the issue.
 
 ## Future vision
 

@@ -86,6 +86,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get languagePortuguese => 'Português';
+
+  @override
   String get languagePortugueseBr => 'Português (Brasil)';
 
   @override
@@ -238,6 +241,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sectionDifficulty => 'Schwierigkeit';
+
+  @override
+  String get difficultyHint =>
+      'Die Anpassung ändert, wie oft leichte und schwere Teile erscheinen. Ohne Anpassung bleiben die Grundchancen bei 50 % für leichte, 35 % für mittlere und 15 % für schwere Teile.';
 
   @override
   String get difficultyOff => 'Aus';

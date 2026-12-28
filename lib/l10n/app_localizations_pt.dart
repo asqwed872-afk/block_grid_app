@@ -85,6 +85,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get languagePortuguese => 'Português';
+
+  @override
   String get languagePortugueseBr => 'Português (Brasil)';
 
   @override
@@ -238,6 +241,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get sectionDifficulty => 'Dificuldade';
+
+  @override
+  String get difficultyHint =>
+      'A dificuldade adaptativa altera a frequência das peças fáceis e difíceis. Com a adaptação desligada, as probabilidades de base são de 50% para as peças fáceis, 35% para as médias e 15% para as difíceis.';
 
   @override
   String get difficultyOff => 'Desligada';
@@ -332,6 +339,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get languageSpanish => 'Español';
 
   @override
+  String get languagePortuguese => 'Português';
+
+  @override
   String get languagePortugueseBr => 'Português (Brasil)';
 
   @override
@@ -485,6 +495,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sectionDifficulty => 'Dificuldade';
+
+  @override
+  String get difficultyHint =>
+      'A dificuldade adaptativa altera a frequência das peças fáceis e difíceis. Com a adaptação desativada, as chances básicas são de 50% para peças fáceis, 35% para médias e 15% para difíceis.';
 
   @override
   String get difficultyOff => 'Desligada';

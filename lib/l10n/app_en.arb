@@ -77,6 +77,7 @@
   "languageRussian": "Русский",
   "languageEnglish": "English",
   "languageSpanish": "Español",
+  "languagePortuguese": "Português",
   "languagePortugueseBr": "Português (Brasil)",
   "languageGerman": "Deutsch",
   "languageFrench": "Français",
@@ -171,6 +172,7 @@
     }
   },
   "sectionDifficulty": "Difficulty",
+  "difficultyHint": "Adaptive difficulty changes how often easy and hard pieces appear during a run. With it off, the base odds stay at 50% easy, 35% medium and 15% hard.",
   "difficultyOff": "Off",
   "difficultyWeak": "Weak",
   "difficultyMedium": "Medium",

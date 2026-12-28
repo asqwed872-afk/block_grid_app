@@ -25,7 +25,7 @@ class SettingsScreen extends StatelessWidget {
   });
 
   void _click() {
-    if (settings.sfxEnabled) {
+    if (settings.sfxAudible) {
       audio.playClick();
     }
   }
@@ -68,6 +68,8 @@ class SettingsScreen extends StatelessWidget {
         return l10n.languageEnglish;
       case 'es':
         return l10n.languageSpanish;
+      case 'pt':
+        return l10n.languagePortuguese;
       case 'pt_BR':
         return l10n.languagePortugueseBr;
       case 'de':
@@ -147,10 +149,7 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _setCustomSoundPath(
-    GameSoundAction action,
-    String path,
-  ) async {
+  Future<void> _setCustomSoundPath(GameSoundAction action, String path) async {
     switch (action) {
       case GameSoundAction.place:
         await settings.setCustomPlaceSoundPath(path);
@@ -179,7 +178,10 @@ class SettingsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final customPath = _customSoundPath(action);
     final ok = await audio.previewAction(action);
-    if (!context.mounted || ok) return;
+    if (!context.mounted || ok || !settings.sfxAudible) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    if (_customSoundPath(action) != customPath) return;
     if (customPath.isNotEmpty) {
       await media.deleteOwnedCopy(customPath);
       await _clearCustomSoundPath(action);
@@ -195,14 +197,12 @@ class SettingsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final oldPath = _customSoundPath(action);
     try {
-      final path = await media.pickAndImportSound(
-        _soundActionKey(action),
-      );
+      final path = await media.pickAndImportSound(_soundActionKey(action));
       if (path == null) return;
       // Always validate by preparing playback; keep it silent when SFX is off.
       final ok = await audio.previewFile(
         path,
-        volume: settings.sfxEnabled ? null : 0,
+        volume: settings.sfxAudible ? null : 0,
       );
       if (!ok) {
         await media.deleteOwnedCopy(path);
@@ -227,10 +227,7 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _resetSound(
-    BuildContext context,
-    GameSoundAction action,
-  ) async {
+  Future<void> _resetSound(BuildContext context, GameSoundAction action) async {
     _click();
     final oldPath = _customSoundPath(action);
     await _clearCustomSoundPath(action);
@@ -320,7 +317,6 @@ class SettingsScreen extends StatelessWidget {
     AppLocalizations l10n,
     GameSoundAction action,
   ) {
-    final current = settings.settings;
     final path = _customSoundPath(action);
     final fileName = path.isEmpty
         ? l10n.soundStandard
@@ -360,7 +356,7 @@ class SettingsScreen extends StatelessWidget {
             runSpacing: 4,
             children: [
               TextButton.icon(
-                onPressed: current.sfxEnabled
+                onPressed: settings.sfxAudible
                     ? () => _previewAction(context, action)
                     : null,
                 icon: const Icon(Icons.play_arrow, size: 18),
@@ -429,10 +425,7 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Text(
             l10n.backgroundPreview,
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
           ),
           const SizedBox(height: 6),
           ClipRRect(
@@ -467,10 +460,7 @@ class SettingsScreen extends StatelessWidget {
             current.customBackgroundPath.isNotEmpty
                 ? l10n.backgroundCustom
                 : l10n.backgroundStandard,
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
           ),
         ],
       ),
@@ -504,7 +494,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 title: Text(l10n.settingsHaptics),
                 value: current.hapticsEnabled,
-                onChanged: (value) => settings.setHapticsEnabled(value),
+                onChanged: (value) {
+                  _click();
+                  settings.setHapticsEnabled(value);
+                },
               ),
               SwitchListTile(
                 secondary: Icon(
@@ -513,7 +506,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 title: Text(l10n.settingsAnimations),
                 value: current.animationsEnabled,
-                onChanged: (value) => settings.setAnimationsEnabled(value),
+                onChanged: (value) {
+                  _click();
+                  settings.setAnimationsEnabled(value);
+                },
               ),
               SwitchListTile(
                 secondary: Icon(
@@ -522,7 +518,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 title: Text(l10n.settingsPreviewLines),
                 value: current.previewLinesEnabled,
-                onChanged: (value) => settings.setPreviewLinesEnabled(value),
+                onChanged: (value) {
+                  _click();
+                  settings.setPreviewLinesEnabled(value);
+                },
               ),
               _sectionTitle(context, l10n.sectionSound),
               SwitchListTile(
@@ -532,7 +531,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 title: Text(l10n.settingsSfx),
                 value: current.sfxEnabled,
-                onChanged: (value) => settings.setSfxEnabled(value),
+                onChanged: (value) {
+                  settings.setSfxEnabled(value);
+                  if (value) _click();
+                },
               ),
               _volumeSlider(
                 context,
@@ -550,7 +552,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 title: Text(l10n.settingsMusic),
                 value: current.musicEnabled,
-                onChanged: (value) => settings.setMusicEnabled(value),
+                onChanged: (value) {
+                  _click();
+                  settings.setMusicEnabled(value);
+                },
               ),
               _volumeSlider(
                 context,
@@ -627,6 +632,16 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               _sectionTitle(context, l10n.sectionDifficulty),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  l10n.difficultyHint,
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
               for (final code in AppSettings.supportedAdaptiveDifficulties)
                 ListTile(
                   leading: Icon(
@@ -646,10 +661,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
               _sectionTitle(context, l10n.sectionData),
               ListTile(
-                leading: Icon(
-                  Icons.delete_outline,
-                  color: scheme.error,
-                ),
+                leading: Icon(Icons.delete_outline, color: scheme.error),
                 title: Text(
                   l10n.resetBest,
                   style: TextStyle(color: scheme.error),
