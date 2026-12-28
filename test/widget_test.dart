@@ -12,6 +12,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  testWidgets('combo feedback does not cover controls or shift the board', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = GameController(rng: Random(1));
+    await game.newGame();
+    game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+    game.board.fillRange(1, 8, 2);
+    game.streak = 1;
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(
+          controller: game,
+          settings: AppSettingsController(),
+          onMenu: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final board = tester.getRect(find.byType(BoardView));
+    final cell = board.width / 8;
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(PieceCells).first),
+    );
+    await finger.moveTo(board.topLeft + Offset(cell / 2, cell + 80));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.text('+21'), findsOneWidget);
+    final combo = find.text('Комбо ×2');
+    expect(
+      tester.getBottomLeft(combo).dy,
+      lessThan(tester.getTopLeft(find.text('В меню')).dy),
+    );
+    expect(tester.getRect(find.byType(BoardView)), board);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(combo, findsNothing);
+    expect(tester.getRect(find.byType(BoardView)), board);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a small tile can be grabbed just outside its artwork', (
     tester,
   ) async {

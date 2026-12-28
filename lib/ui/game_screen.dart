@@ -292,6 +292,67 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
+  Widget _moveFeedback(AppLocalizations l10n) {
+    final combo = _c.lastMultiplier >= 2;
+    final cleared = _c.lastLines > 0;
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: combo
+            ? const Color(0xFFFFD570)
+            : cleared
+            ? const Color(0xFF8ADEC5)
+            : Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: DefaultTextStyle(
+        style: TextStyle(
+          color: cleared
+              ? const Color(0xFF10212E)
+              : Theme.of(context).colorScheme.onSurface,
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+          height: 1.1,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (cleared) ...[
+                  Icon(
+                    combo ? Icons.bolt_rounded : Icons.view_headline_rounded,
+                    color: const Color(0xFF10212E),
+                    size: 18,
+                    semanticLabel: l10n.summaryLines(_c.lastLines),
+                  ),
+                  const SizedBox(width: 3),
+                ],
+                Text('+${_c.lastGained}'),
+              ],
+            ),
+            if (combo)
+              Text(
+                l10n.comboLabel(_c.lastMultiplier),
+                style: const TextStyle(fontSize: 13),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!widget.settings.animationsEnabled) return badge;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(_c.placementSeq),
+      tween: Tween(begin: 0.8, end: 1),
+      duration: const Duration(milliseconds: 170),
+      curve: Curves.easeOut,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: badge,
+    );
+  }
+
   Widget _scoreColumn(String label, int value, Color color) {
     return Expanded(
       child: Column(
@@ -353,7 +414,17 @@ class _GameScreenState extends State<GameScreen>
                                 _c.score,
                                 scheme.onSurface,
                               ),
-                              const SizedBox(width: 12),
+                              // Reserve space so feedback never covers the board or moves the buttons.
+                              SizedBox(
+                                width: 96,
+                                height: 46,
+                                child: _showPopup && _c.lastGained > 0
+                                    ? FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: _moveFeedback(l10n),
+                                      )
+                                    : null,
+                              ),
                               _scoreColumn(
                                 l10n.best,
                                 _c.best,
@@ -458,35 +529,6 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ],
                 ),
-                if (_showPopup && _c.lastGained > 0)
-                  Positioned(
-                    top: 108,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.shade700,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            _c.lastMultiplier >= 2
-                                ? '+${_c.lastGained}  ${l10n.comboLabel(_c.lastMultiplier)}'
-                                : '+${_c.lastGained}',
-                            style: const TextStyle(
-                              color: Color(0xFF10212E),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 if (_dragSlot != null &&
                     _ghostTopLeft != null &&
                     _c.tray[_dragSlot!] != null)
