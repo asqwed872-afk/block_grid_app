@@ -21,6 +21,7 @@ class MenuScreen extends StatelessWidget {
   final VoidCallback? onContinue;
   final bool hasSavedGame;
   final int savedScore;
+  final List<int>? savedBoard;
   final GameAudio audio;
   final bool sfxEnabled;
   final UrlOpener? openUrl;
@@ -33,6 +34,7 @@ class MenuScreen extends StatelessWidget {
     this.onContinue,
     this.hasSavedGame = false,
     this.savedScore = 0,
+    this.savedBoard,
     this.audio = const NoopGameAudio(),
     this.sfxEnabled = true,
     this.openUrl,
@@ -61,6 +63,8 @@ class MenuScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final board = savedBoard;
+    final resume = hasSavedGame && onContinue != null;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -70,29 +74,38 @@ class MenuScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Simple decorative 3x3 blocks motif (no branding).
-                SizedBox(
-                  width: 140,
-                  child: GridView.count(
-                    crossAxisCount: 3,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 6,
-                    crossAxisSpacing: 6,
-                    children: [
-                      for (var i = 0; i < 9; i++)
-                        if (i == 4)
-                          const SizedBox.shrink() // hollow center
-                        else
-                          Container(
-                            decoration: BoxDecoration(
-                              color: pieceColors[i % pieceColors.length],
-                              borderRadius: BorderRadius.circular(10),
+                if (resume && board != null && board.any((cell) => cell >= 0))
+                  ExcludeSemantics(
+                    child: BoardView(
+                      board: board,
+                      size: 140,
+                      preview: null,
+                      animationsEnabled: false,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: 140,
+                    child: GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 6,
+                      crossAxisSpacing: 6,
+                      children: [
+                        for (var i = 0; i < 9; i++)
+                          if (i == 4)
+                            const SizedBox.shrink() // hollow center
+                          else
+                            Container(
+                              decoration: BoxDecoration(
+                                color: pieceColors[i % pieceColors.length],
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                          ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
                 const SizedBox(height: 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -107,7 +120,7 @@ class MenuScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-                if (hasSavedGame && onContinue != null) ...[
+                if (resume) ...[
                   FilledButton(
                     onPressed: () {
                       _click();
@@ -117,7 +130,20 @@ class MenuScreen extends StatelessWidget {
                       minimumSize: const Size(220, 56),
                       textStyle: const TextStyle(fontSize: 20),
                     ),
-                    child: Text(l10n.resume),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.resume, textAlign: TextAlign.center),
+                        Text(
+                          l10n.scoreValue(savedScore),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(

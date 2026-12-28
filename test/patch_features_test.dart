@@ -681,6 +681,11 @@ void main() {
       expect(c.hasSavedGame, isTrue);
       expect(snapshotStore.stored, isNotNull);
       expect(find.text('Продолжить'), findsOneWidget);
+      expect(find.text('Счёт: 42'), findsOneWidget);
+      final thumbnail = tester.widget<BoardView>(find.byType(BoardView));
+      expect(thumbnail.size, 140);
+      expect(thumbnail.board, c.board);
+      expect(thumbnail.animationsEnabled, isFalse);
 
       await tester.tap(find.text('Продолжить'));
       await tester.pump();
@@ -758,7 +763,13 @@ void main() {
       expect(find.text('Продолжить'), findsOneWidget);
       await tester.tap(find.text('Новая игра'));
       await tester.pumpAndSettle();
-      expect(find.text('Счёт: 99'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Счёт: 99'),
+        ),
+        findsOneWidget,
+      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(snapshotStore.stored?.score, 99);
