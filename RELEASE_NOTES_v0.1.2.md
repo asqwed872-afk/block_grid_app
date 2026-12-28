@@ -12,9 +12,11 @@
 - **Звук.** При сворачивании музыка ставится на паузу, а эффекты останавливаются. Громкость меняется сразу. При 0% предпросмотр звуков тоже молчит.
 - **Настройки.** Добавили пояснение к адаптивной сложности и отдельный выбор португальского и бразильского португальского. При первом запуске адаптация и музыка выключены.
 
-| Меню | Игра | Итоги забега |
-| :---: | :---: | :---: |
-| ![Меню с кнопкой «Продолжить»](https://raw.githubusercontent.com/asqwed872-afk/block_grid_app/v0.1.2/docs/screenshots/menu.png) | ![Игровое поле и лоток](https://raw.githubusercontent.com/asqwed872-afk/block_grid_app/v0.1.2/docs/screenshots/gameplay.png) | ![Статистика завершённой партии](https://raw.githubusercontent.com/asqwed872-afk/block_grid_app/v0.1.2/docs/screenshots/gameover.png) |
+<p align="center">
+  <a href="https://github.com/asqwed872-afk/block_grid_app/blob/v0.1.2/docs/screenshots/menu.png"><img src="https://raw.githubusercontent.com/asqwed872-afk/block_grid_app/v0.1.2/docs/screenshots/menu.png" width="32%" alt="Меню с кнопкой «Продолжить»"></a>
+  <a href="https://github.com/asqwed872-afk/block_grid_app/blob/v0.1.2/docs/screenshots/gameplay.png"><img src="https://raw.githubusercontent.com/asqwed872-afk/block_grid_app/v0.1.2/docs/screenshots/gameplay.png" width="32%" alt="Игровое поле и лоток"></a>
+  <a href="https://github.com/asqwed872-afk/block_grid_app/blob/v0.1.2/docs/screenshots/gameover.png"><img src="https://raw.githubusercontent.com/asqwed872-afk/block_grid_app/v0.1.2/docs/screenshots/gameover.png" width="32%" alt="Итоги забега"></a>
+</p>
 
 Правила, начисление очков и комбо остались прежними. Игра работает офлайн, без рекламы и встроенных покупок. Автоматическое резервное копирование Android отключено.
 
@@ -32,4 +34,4 @@
 
 </details>
 
-[Все изменения с 0.1.1](https://github.com/asqwed872-afk/block_grid_app/compare/v0.1.1...v0.1.2) · [Инструкция на русском](https://github.com/asqwed872-afk/block_grid_app/blob/v0.1.2/README.ru.md) · [Сообщить об ошибке](https://github.com/asqwed872-afk/block_grid_app/issues)
+[Все изменения с 0.1.1](https://github.com/asqwed872-afk/block_grid_app/compare/v0.1.1...v0.1.2) · [Инструкция на русском](https://github.com/asqwed872-afk/block_grid_app/blob/main/README.ru.md) · [Сообщить об ошибке](https://github.com/asqwed872-afk/block_grid_app/issues)

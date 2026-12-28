@@ -8,9 +8,11 @@
 
 Every successful move is saved locally. Use **Menu** or Android Back to pause, then choose **Continue** to pick up where you left off. The new summary shows only the time spent playing.
 
-| Main menu | Gameplay | Run summary |
-| --- | --- | --- |
-| ![Main menu](docs/screenshots/menu.png) | ![Gameplay](docs/screenshots/gameplay.png) | ![Run summary](docs/screenshots/gameover.png) |
+<p align="center">
+  <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" width="32%" alt="Main menu with Continue"></a>
+  <a href="docs/screenshots/gameplay.png"><img src="docs/screenshots/gameplay.png" width="32%" alt="Board and tray"></a>
+  <a href="docs/screenshots/gameover.png"><img src="docs/screenshots/gameover.png" width="32%" alt="Run summary"></a>
+</p>
 
 ## Rules
 

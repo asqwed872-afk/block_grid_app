@@ -8,9 +8,11 @@
 
 Игра сохраняется после каждого успешного хода. Нажмите «В меню» или системную кнопку «Назад», чтобы сделать паузу. Кнопка «Продолжить» вернёт вас к той же позиции. В итогах учитывается только время игры.
 
-| Главное меню | Геймплей | Итоги забега |
-| --- | --- | --- |
-| ![Главное меню](docs/screenshots/menu.png) | ![Геймплей](docs/screenshots/gameplay.png) | ![Итоги забега](docs/screenshots/gameover.png) |
+<p align="center">
+  <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" width="32%" alt="Меню с кнопкой «Продолжить»"></a>
+  <a href="docs/screenshots/gameplay.png"><img src="docs/screenshots/gameplay.png" width="32%" alt="Игровое поле и лоток"></a>
+  <a href="docs/screenshots/gameover.png"><img src="docs/screenshots/gameover.png" width="32%" alt="Итоги забега"></a>
+</p>
 
 ## Правила
 
