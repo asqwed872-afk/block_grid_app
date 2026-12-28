@@ -586,7 +586,11 @@ class _GameScreenState extends State<GameScreen>
         onPointerCancel: (event) {
           if (_contact?.pointer == event.pointer) _endDrag(place: false);
         },
-        child: trayChild,
+        // Keep narrow pieces easy to grab without scaling their artwork.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+          child: Center(widthFactor: 1, heightFactor: 1, child: trayChild),
+        ),
       ),
     );
   }

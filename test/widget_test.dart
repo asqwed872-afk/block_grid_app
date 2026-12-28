@@ -12,6 +12,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  testWidgets('a small tile can be grabbed just outside its artwork', (
+    tester,
+  ) async {
+    final game = GameController(rng: Random(1));
+    await game.newGame();
+    game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(controller: game, settings: AppSettingsController()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final tile = tester.getRect(find.byType(PieceCells).first);
+    expect(tile.size, const Size.square(34));
+    final board = tester.getRect(find.byType(BoardView));
+    final cell = board.width / 8;
+    final finger = await tester.startGesture(tile.center + const Offset(23, 0));
+    await finger.moveBy(const Offset(0, -40));
+    await finger.moveTo(board.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(game.lastPlacedCells, {(1, 1)});
+    expect(game.tray.first, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final secondSlot in [0, 1]) {
     testWidgets('a second finger on slot $secondSlot cannot take over a drag', (
       tester,
