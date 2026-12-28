@@ -145,49 +145,53 @@ class SharedPrefsSettingsStore implements SettingsStore {
   @override
   Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final rawLocale = prefs.getString(GameConfig.settingsLocaleKey) ?? 'system';
+    T? read<T>(String key) {
+      final value = prefs.get(key);
+      return value is T ? value : null;
+    }
+
+    final rawLocale = read<String>(GameConfig.settingsLocaleKey) ?? 'system';
     final localeCode = AppSettings.supportedLocaleCodes.contains(rawLocale)
         ? rawLocale
         : 'system';
     final rawDifficulty =
-        prefs.getString(GameConfig.settingsAdaptiveDifficultyKey) ?? 'off';
+        read<String>(GameConfig.settingsAdaptiveDifficultyKey) ?? 'off';
     final adaptiveDifficulty =
         AppSettings.supportedAdaptiveDifficulties.contains(rawDifficulty)
         ? rawDifficulty
         : 'off';
-    final rawTheme = prefs.getString(GameConfig.settingsThemeKey) ?? 'dark';
+    final rawTheme = read<String>(GameConfig.settingsThemeKey) ?? 'dark';
     final themeCode = AppSettings.supportedThemeCodes.contains(rawTheme)
         ? rawTheme
         : 'dark';
     return AppSettings(
-      hapticsEnabled: prefs.getBool(GameConfig.settingsHapticsKey) ?? true,
-      animationsEnabled:
-          prefs.getBool(GameConfig.settingsAnimationsKey) ?? true,
+      hapticsEnabled: read<bool>(GameConfig.settingsHapticsKey) ?? true,
+      animationsEnabled: read<bool>(GameConfig.settingsAnimationsKey) ?? true,
       previewLinesEnabled:
-          prefs.getBool(GameConfig.settingsPreviewLinesKey) ?? true,
+          read<bool>(GameConfig.settingsPreviewLinesKey) ?? true,
       localeCode: localeCode,
-      sfxEnabled: prefs.getBool(GameConfig.settingsSfxEnabledKey) ?? true,
-      musicEnabled: prefs.getBool(GameConfig.settingsMusicEnabledKey) ?? false,
+      sfxEnabled: read<bool>(GameConfig.settingsSfxEnabledKey) ?? true,
+      musicEnabled: read<bool>(GameConfig.settingsMusicEnabledKey) ?? false,
       sfxVolume: _clampVolume(
-        prefs.getDouble(GameConfig.settingsSfxVolumeKey) ??
+        read<double>(GameConfig.settingsSfxVolumeKey) ??
             AppSettings.defaultSfxVolume,
         AppSettings.defaultSfxVolume,
       ),
       musicVolume: _clampVolume(
-        prefs.getDouble(GameConfig.settingsMusicVolumeKey) ??
+        read<double>(GameConfig.settingsMusicVolumeKey) ??
             AppSettings.defaultMusicVolume,
         AppSettings.defaultMusicVolume,
       ),
       adaptiveDifficulty: adaptiveDifficulty,
       themeCode: themeCode,
       customBackgroundPath:
-          prefs.getString(GameConfig.settingsCustomBackgroundKey) ?? '',
+          read<String>(GameConfig.settingsCustomBackgroundKey) ?? '',
       customPlaceSoundPath:
-          prefs.getString(GameConfig.settingsCustomPlaceSoundKey) ?? '',
+          read<String>(GameConfig.settingsCustomPlaceSoundKey) ?? '',
       customClearSoundPath:
-          prefs.getString(GameConfig.settingsCustomClearSoundKey) ?? '',
+          read<String>(GameConfig.settingsCustomClearSoundKey) ?? '',
       customLoseSoundPath:
-          prefs.getString(GameConfig.settingsCustomLoseSoundKey) ?? '',
+          read<String>(GameConfig.settingsCustomLoseSoundKey) ?? '',
     );
   }
 

@@ -12,7 +12,8 @@ class SharedPrefsBestScoreStore implements BestScoreStore {
   @override
   Future<int> load() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(GameConfig.bestScoreKey) ?? 0;
+    final value = prefs.get(GameConfig.bestScoreKey);
+    return value is int && value >= 0 ? value : 0;
   }
 
   @override

@@ -135,8 +135,8 @@ class SharedPrefsGameSnapshotStore implements GameSnapshotStore {
   @override
   Future<GameSnapshot?> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(GameConfig.savedGameKey);
-    if (raw == null) return null;
+    final raw = prefs.get(GameConfig.savedGameKey);
+    if (raw is! String) return null;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;

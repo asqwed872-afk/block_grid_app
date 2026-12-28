@@ -411,6 +411,29 @@ void main() {
       expect(await store.load(), isNull);
     });
 
+    test(
+      'wrong preference types do not prevent loading unaffected data',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          GameConfig.settingsHapticsKey: 'yes',
+          GameConfig.settingsMusicVolumeKey: false,
+          GameConfig.settingsThemeKey: 123,
+          GameConfig.settingsLocaleKey: 'de',
+          GameConfig.settingsSfxEnabledKey: false,
+          GameConfig.bestScoreKey: 'oops',
+          GameConfig.savedGameKey: 12,
+        });
+        final settings = await SharedPrefsSettingsStore().load();
+        expect(settings.hapticsEnabled, isTrue);
+        expect(settings.musicVolume, AppSettings.defaultMusicVolume);
+        expect(settings.themeCode, 'dark');
+        expect(settings.localeCode, 'de');
+        expect(settings.sfxEnabled, isFalse);
+        expect(await SharedPrefsBestScoreStore().load(), 0);
+        expect(await SharedPrefsGameSnapshotStore().load(), isNull);
+      },
+    );
+
     test('corrupt saved json is ignored', () async {
       SharedPreferences.setMockInitialValues({
         GameConfig.savedGameKey: '{bad json',
