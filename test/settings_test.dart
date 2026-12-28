@@ -407,6 +407,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('Игровые ощущения'), findsOneWidget);
+    expect(find.text('Язык'), findsOneWidget);
+    expect(find.text('Системный'), findsOneWidget);
     expect(find.text('Вибрация'), findsOneWidget);
     expect(find.text('Анимации'), findsOneWidget);
     expect(find.text('Подсветка линий'), findsOneWidget);
@@ -414,9 +416,10 @@ void main() {
     Future<void> scrollTo(String text) async {
       await tester.scrollUntilVisible(
         find.text(text),
-        250,
+        150,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.pumpAndSettle();
     }
 
     await scrollTo('Звук');
@@ -426,8 +429,6 @@ void main() {
     await scrollTo('Свои звуки');
     expect(find.text('Установка блока'), findsOneWidget);
     expect(find.text('Прослушать'), findsWidgets);
-    await scrollTo('Язык');
-    expect(find.text('Системный'), findsOneWidget);
     await scrollTo('Оформление');
     expect(find.text('Тёмная'), findsOneWidget);
     expect(find.text('Светлая'), findsOneWidget);
@@ -455,11 +456,21 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Русский'),
-      250,
-      scrollable: find.byType(Scrollable).last,
+    expect(find.text('Русский'), findsNothing);
+    await tester.tap(find.byIcon(Icons.language));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(SimpleDialog),
+        matching: find.byType(ListTile),
+      ),
+      findsNWidgets(AppSettings.supportedLocaleCodes.length),
     );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(settings.localeCode, 'system');
+    await tester.tap(find.text('Language'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Русский'));
     await tester.pumpAndSettle();
     expect(settings.localeCode, 'ru');
@@ -467,6 +478,8 @@ void main() {
     expect(find.text('Настройки'), findsOneWidget);
     expect(find.text('Язык'), findsOneWidget);
 
+    await tester.tap(find.text('Язык'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Системный'));
     await tester.pumpAndSettle();
     expect(settings.localeCode, 'system');
@@ -919,6 +932,20 @@ void main() {
       );
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'settings $code');
+      await tester.tap(find.byIcon(Icons.language));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find
+            .descendant(
+              of: find.byType(SimpleDialog),
+              matching: find.byType(ListTile),
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'language picker $code');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       for (var step = 0; step < 8; step++) {
         await tester.drag(
           find.byType(ListView),

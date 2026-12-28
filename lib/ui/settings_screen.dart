@@ -64,6 +64,36 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _selectLanguage(BuildContext context) async {
+    _click();
+    final l10n = AppLocalizations.of(context);
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(l10n.sectionLanguage),
+        children: [
+          for (final code in AppSettings.supportedLocaleCodes)
+            ListTile(
+              selected: code == settings.localeCode,
+              leading: Icon(
+                code == settings.localeCode
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+              ),
+              title: Text(_languageName(l10n, code)),
+              onTap: () => Navigator.pop(dialogContext, code),
+            ),
+        ],
+      ),
+    );
+    if (selected == null ||
+        !context.mounted ||
+        selected == settings.localeCode) {
+      return;
+    }
+    await settings.setLocaleCode(selected);
+  }
+
   String _languageName(AppLocalizations l10n, String code) {
     switch (code) {
       case 'ru':
@@ -496,6 +526,13 @@ class SettingsScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
             children: [
+              ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(l10n.sectionLanguage),
+                subtitle: Text(_languageName(l10n, current.localeCode)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _selectLanguage(context),
+              ),
               _sectionTitle(context, l10n.sectionGameFeel),
               SwitchListTile(
                 secondary: Icon(
@@ -579,24 +616,6 @@ class SettingsScreen extends StatelessWidget {
               _sectionTitle(context, l10n.sectionCustomSounds),
               for (final action in GameSoundAction.values)
                 _customSoundTile(context, l10n, action),
-              _sectionTitle(context, l10n.sectionLanguage),
-              for (final code in AppSettings.supportedLocaleCodes)
-                ListTile(
-                  leading: Icon(
-                    code == current.localeCode
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: code == current.localeCode
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                  title: Text(_languageName(l10n, code)),
-                  selected: code == current.localeCode,
-                  onTap: () {
-                    _click();
-                    settings.setLocaleCode(code);
-                  },
-                ),
               _sectionTitle(context, l10n.sectionAppearance),
               for (final code in AppSettings.supportedThemeCodes)
                 ListTile(
