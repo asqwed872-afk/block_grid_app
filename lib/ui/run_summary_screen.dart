@@ -23,6 +23,46 @@ class RunSummaryScreen extends StatelessWidget {
   static const _mint = Color(0xFF8ADEC5);
   static const _ink = Color(0xFF10212E);
 
+  Widget _recordBadge(String label) {
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      decoration: BoxDecoration(
+        color: _gold,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.emoji_events_rounded, color: _ink, size: 21),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _ink,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Center(
+      child: animationsEnabled
+          ? TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.8, end: 1),
+              curve: Curves.easeOutBack,
+              duration: const Duration(milliseconds: 430),
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: badge,
+            )
+          : badge,
+    );
+  }
+
   String get _time {
     final seconds = game.elapsedSeconds;
     return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -87,19 +127,22 @@ class RunSummaryScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.emoji_events_outlined, color: _gold, size: 20),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                l10n.bestValue(game.best),
-                style: const TextStyle(color: Colors.white, fontSize: 17),
+        if (game.isNewRecord)
+          _recordBadge(l10n.newRecord)
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.emoji_events_outlined, color: _gold, size: 20),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  l10n.bestValue(game.best),
+                  style: const TextStyle(color: Colors.white, fontSize: 17),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),

@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "newRecord": "New best!",
   "bestSaveFailed": "Couldn’t save your best score.",
   "bestResetFailed": "Couldn’t reset your best score.",
   "saveFailed": "Save failed. Progress may be lost when you close the game.",

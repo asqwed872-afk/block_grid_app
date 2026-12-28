@@ -10,6 +10,9 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get newRecord => 'Novo recorde!';
+
+  @override
   String get bestSaveFailed => 'Não foi possível guardar o recorde.';
 
   @override
@@ -285,6 +288,9 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get newRecord => 'Novo recorde!';
 
   @override
   String get bestSaveFailed => 'Não foi possível salvar o recorde.';

@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @newRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'New best!'**
+  String get newRecord;
+
   /// No description provided for @bestSaveFailed.
   ///
   /// In en, this message translates to:

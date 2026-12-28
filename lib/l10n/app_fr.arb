@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "newRecord": "Nouveau record !",
   "bestSaveFailed": "Impossible d’enregistrer le record.",
   "bestResetFailed": "Impossible de réinitialiser le record.",
   "saveFailed": "Échec de la sauvegarde. Vous risquez de perdre votre progression en quittant le jeu.",

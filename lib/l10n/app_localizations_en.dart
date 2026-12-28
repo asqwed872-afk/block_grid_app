@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get newRecord => 'New best!';
+
+  @override
   String get bestSaveFailed => 'Couldn’t save your best score.';
 
   @override

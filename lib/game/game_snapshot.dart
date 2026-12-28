@@ -36,6 +36,7 @@ class GameSnapshot {
   final int linesCleared;
   final int maxCombo;
   final int piecesPlaced;
+  final bool beatBest;
 
   const GameSnapshot({
     required this.board,
@@ -51,6 +52,7 @@ class GameSnapshot {
     required this.linesCleared,
     required this.maxCombo,
     required this.piecesPlaced,
+    this.beatBest = false,
   });
 
   static int _requireInt(Map<String, dynamic> json, String key) {
@@ -75,6 +77,7 @@ class GameSnapshot {
     'linesCleared': linesCleared,
     'maxCombo': maxCombo,
     'piecesPlaced': piecesPlaced,
+    'beatBest': beatBest,
   };
 
   factory GameSnapshot.fromJson(Map<String, dynamic> json) {
@@ -117,6 +120,7 @@ class GameSnapshot {
       linesCleared: _requireInt(json, 'linesCleared'),
       maxCombo: _requireInt(json, 'maxCombo'),
       piecesPlaced: _requireInt(json, 'piecesPlaced'),
+      beatBest: json['beatBest'] == true,
     );
   }
 }

@@ -10,6 +10,9 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get newRecord => 'Neuer Rekord!';
+
+  @override
   String get bestSaveFailed => 'Rekord konnte nicht gespeichert werden.';
 
   @override

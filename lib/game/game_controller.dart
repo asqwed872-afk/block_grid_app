@@ -68,6 +68,8 @@ class GameController extends ChangeNotifier {
 
   int score = 0;
   int best = 0;
+  bool _beatBest = false;
+  bool get isNewRecord => _beatBest && score == best && score > 0;
   int streak = 0;
   int dealtHandIndex = 0;
   bool gameOver = false;
@@ -129,6 +131,7 @@ class GameController extends ChangeNotifier {
       linesCleared: linesCleared,
       maxCombo: maxCombo,
       piecesPlaced: piecesPlaced,
+      beatBest: isNewRecord,
     );
   }
 
@@ -154,6 +157,7 @@ class GameController extends ChangeNotifier {
     linesCleared = snapshot.linesCleared;
     maxCombo = snapshot.maxCombo;
     piecesPlaced = snapshot.piecesPlaced;
+    _beatBest = snapshot.beatBest;
     lastGained = 0;
     lastMultiplier = 0;
     lastLines = 0;
@@ -291,6 +295,7 @@ class GameController extends ChangeNotifier {
       cleared = true;
       if (_disposed || best != previous) return;
       best = 0;
+      _beatBest = false;
       bestSaveFailed = false;
       notifyListeners();
     });
@@ -410,6 +415,7 @@ class GameController extends ChangeNotifier {
     if (result.multiplier > maxCombo) maxCombo = result.multiplier;
     if (score > best) {
       best = score;
+      _beatBest = true;
       unawaited(_saveBest(best));
     }
 
@@ -426,6 +432,7 @@ class GameController extends ChangeNotifier {
   }
 
   Future<void> restart() {
+    _beatBest = false;
     board = List.filled(_n * _n, -1);
     tray = [null, null, null];
     score = 0;

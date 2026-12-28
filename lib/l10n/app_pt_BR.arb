@@ -1,5 +1,6 @@
 {
   "@@locale": "pt_BR",
+  "newRecord": "Novo recorde!",
   "bestSaveFailed": "Não foi possível salvar o recorde.",
   "bestResetFailed": "Não foi possível zerar o recorde.",
   "saveFailed": "Não foi possível salvar. Ao sair, você pode perder o progresso.",

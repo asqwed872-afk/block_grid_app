@@ -150,6 +150,33 @@ void main() {
   });
 
   group('game save / resume', () {
+    test(
+      'only beating a record counts and old saves do not invent one',
+      () async {
+        final store = FakeGameSnapshotStore();
+        final game = GameController(gameStore: store)..best = 1;
+        await game.newGame();
+        game.tray = [
+          for (var i = 0; i < 3; i++) TrayPiece(PieceCatalog.byId('E01'), i),
+        ];
+        game.place(0, 0, 0);
+        expect(game.isNewRecord, isFalse);
+        game.place(1, 0, 1);
+        expect(game.isNewRecord, isTrue);
+        await game.saveCurrentGame();
+        final json = store.stored!.toJson();
+        store.stored = GameSnapshot.fromJson(json);
+        final restored = GameController(gameStore: store)..best = 2;
+        expect(await restored.loadSavedGame(), isTrue);
+        expect(restored.isNewRecord, isTrue);
+        store.stored = GameSnapshot.fromJson(json..remove('beatBest'));
+        expect(await restored.loadSavedGame(), isTrue);
+        expect(restored.isNewRecord, isFalse);
+        await game.restart();
+        expect(game.isNewRecord, isFalse);
+      },
+    );
+
     test('a valid move alone persists the latest playable position', () async {
       final store = FakeGameSnapshotStore();
       final game = GameController(gameStore: store, rng: Random(5));
@@ -455,6 +482,39 @@ void main() {
   });
 
   group('run summary and menu flow', () {
+    testWidgets('a record is highlighted on the summary with motion disabled', (
+      tester,
+    ) async {
+      final game = GameController(rng: Random(5));
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+      game.place(0, 0, 0);
+      game.gameOver = true;
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: game,
+            settings: AppSettingsController(
+              initial: const AppSettings(animationsEnabled: false),
+            ),
+          ),
+          locale: const Locale('ru'),
+        ),
+      );
+      expect(find.text('Новый рекорд!'), findsOneWidget);
+      expect(find.text('Счёт: 1'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('Новый рекорд!'),
+          matching: find.byType(TweenAnimationBuilder<double>),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.text('Играть снова'));
+      await tester.pumpAndSettle();
+      expect(find.text('Новый рекорд!'), findsNothing);
+      expect(game.best, 1);
+    });
+
     testWidgets('background and menu pause the clock and Android Back saves', (
       tester,
     ) async {
