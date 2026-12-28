@@ -141,6 +141,7 @@ double _clampVolume(double value, double fallback) {
 }
 
 class SharedPrefsSettingsStore implements SettingsStore {
+  bool _rewriteAll = false;
   @override
   Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -211,9 +212,13 @@ class SharedPrefsSettingsStore implements SettingsStore {
       GameConfig.settingsCustomClearSoundKey: settings.customClearSoundPath,
       GameConfig.settingsCustomLoseSoundKey: settings.customLoseSoundPath,
     };
-    await Future.wait([
+    // SharedPreferences can update its memory cache before a disk write fails.
+    // After any failure retry all keys, including ones that look unchanged.
+    final rewriteAll = _rewriteAll;
+    _rewriteAll = true;
+    final results = await Future.wait([
       for (final entry in values.entries)
-        if (prefs.get(entry.key) != entry.value)
+        if (rewriteAll || prefs.get(entry.key) != entry.value)
           switch (entry.value) {
             final bool value => prefs.setBool(entry.key, value),
             final double value => prefs.setDouble(entry.key, value),
@@ -221,5 +226,9 @@ class SharedPrefsSettingsStore implements SettingsStore {
             _ => throw StateError('Unsupported preference type'),
           },
     ]);
+    if (results.contains(false)) {
+      throw StateError('Could not write settings');
+    }
+    _rewriteAll = false;
   }
 }

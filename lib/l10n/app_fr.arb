@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "settingsSaveFailed": "Impossible d’enregistrer les paramètres.",
   "newRecord": "Nouveau record !",
   "bestSaveFailed": "Impossible d’enregistrer le record.",
   "bestResetFailed": "Impossible de réinitialiser le record.",

@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../services/media_import_service.dart';
 import 'app_background.dart';
 import 'board_view.dart';
+import 'save_warning.dart';
 
 class SettingsScreen extends StatelessWidget {
   final GameController game;
@@ -486,6 +487,12 @@ class SettingsScreen extends StatelessWidget {
             systemOverlayStyle: AppVisuals.systemUiOverlayStyle(current),
             title: Text(l10n.settings),
           ),
+          bottomNavigationBar: settings.saveFailed
+              ? SaveWarning(
+                  message: l10n.settingsSaveFailed,
+                  onRetry: settings.persist,
+                )
+              : null,
           body: ListView(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
             children: [

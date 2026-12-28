@@ -16,6 +16,7 @@ import 'l10n/app_localizations.dart';
 import 'ui/app_background.dart';
 import 'ui/game_screen.dart';
 import 'ui/menu_screen.dart';
+import 'ui/save_warning.dart';
 import 'ui/settings_screen.dart';
 
 Future<void> main() async {
@@ -222,7 +223,7 @@ class _AppRootState extends State<AppRoot> {
             Expanded(child: _currentScreen(context)),
             if (widget.controller.saveFailed ||
                 widget.controller.bestSaveFailed)
-              _SaveWarning(
+              SaveWarning(
                 message: widget.controller.saveFailed
                     ? AppLocalizations.of(context).saveFailed
                     : AppLocalizations.of(context).bestSaveFailed,
@@ -275,46 +276,6 @@ class _AppRootState extends State<AppRoot> {
         settings: widget.settings,
         audio: widget.audio,
         onMenu: _returnToMenu,
-      ),
-    );
-  }
-}
-
-class _SaveWarning extends StatelessWidget {
-  const _SaveWarning({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.errorContainer,
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  message,
-                  style: TextStyle(color: colors.onErrorContainer),
-                ),
-              ),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: colors.onErrorContainer,
-              ),
-              onPressed: onRetry,
-              child: Text(l10n.retrySave),
-            ),
-          ],
-        ),
       ),
     );
   }

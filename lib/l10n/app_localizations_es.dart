@@ -10,6 +10,9 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get settingsSaveFailed => 'No se pudo guardar la configuración.';
+
+  @override
   String get newRecord => '¡Nuevo récord!';
 
   @override

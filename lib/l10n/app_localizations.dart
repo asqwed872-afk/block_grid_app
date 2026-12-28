@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @settingsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save settings.'**
+  String get settingsSaveFailed;
+
   /// No description provided for @newRecord.
   ///
   /// In en, this message translates to:

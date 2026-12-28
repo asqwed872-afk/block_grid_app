@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -26,6 +27,8 @@ import 'test_locale_helper.dart';
 
 class FakeSettingsStore implements SettingsStore {
   AppSettings stored;
+  bool failSave = false;
+  Completer<void>? blockedSave;
   int saves = 0;
   FakeSettingsStore([this.stored = const AppSettings()]);
 
@@ -34,6 +37,9 @@ class FakeSettingsStore implements SettingsStore {
 
   @override
   Future<void> save(AppSettings settings) async {
+    if (failSave) throw StateError('Save failed');
+    final block = blockedSave;
+    if (block != null) await block.future;
     stored = settings;
     saves++;
   }
@@ -475,6 +481,46 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('System'), findsOneWidget);
+  });
+
+  test('a slow slider save cannot overwrite a later setting', () async {
+    final first = Completer<void>();
+    final store = FakeSettingsStore()..blockedSave = first;
+    final settings = AppSettingsController(store: store);
+    final early = settings.setMusicVolume(0.1);
+    await Future<void>.delayed(Duration.zero);
+    store.blockedSave = null;
+    final middle = settings.setMusicVolume(0.2);
+    final last = settings.setMusicVolume(0.8);
+    expect(settings.musicVolume, 0.8);
+    await Future<void>.delayed(Duration.zero);
+    first.complete();
+    await Future.wait([early, middle, last]);
+    expect(store.stored.musicVolume, 0.8);
+    expect(store.saves, 2);
+  });
+
+  testWidgets('a failed settings save keeps changes and offers retry', (
+    tester,
+  ) async {
+    final store = FakeSettingsStore()..failSave = true;
+    final settings = AppSettingsController(store: store);
+    await tester.pumpWidget(
+      localizedApp(
+        home: SettingsScreen(game: GameController(), settings: settings),
+        locale: const Locale('ru'),
+      ),
+    );
+    await tester.tap(find.text('Вибрация'));
+    await tester.pumpAndSettle();
+    expect(settings.hapticsEnabled, isFalse);
+    expect(store.stored.hapticsEnabled, isTrue);
+    expect(find.text('Не удалось сохранить настройки.'), findsOneWidget);
+    store.failSave = false;
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+    expect(store.stored.hapticsEnabled, isFalse);
+    expect(find.text('Повторить'), findsNothing);
   });
 
   testWidgets('toggles update settings state and persist', (tester) async {

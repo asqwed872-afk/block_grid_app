@@ -10,6 +10,9 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get settingsSaveFailed => 'Impossible d’enregistrer les paramètres.';
+
+  @override
   String get newRecord => 'Nouveau record !';
 
   @override

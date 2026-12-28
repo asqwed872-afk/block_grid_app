@@ -1,5 +1,6 @@
 {
   "@@locale": "pt",
+  "settingsSaveFailed": "Não foi possível guardar as definições.",
   "newRecord": "Novo recorde!",
   "bestSaveFailed": "Não foi possível guardar o recorde.",
   "bestResetFailed": "Não foi possível repor o recorde.",

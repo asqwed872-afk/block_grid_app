@@ -8,6 +8,17 @@ import 'settings_store.dart';
 class AppSettingsController extends ChangeNotifier {
   final SettingsStore? store;
   AppSettings _settings;
+  Future<void> _pendingSave = Future<void>.value();
+  int _revision = 0;
+  bool _saveFailed = false;
+  bool _disposed = false;
+  bool get saveFailed => _saveFailed;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   AppSettingsController({this.store, AppSettings initial = const AppSettings()})
     : _settings = initial;
@@ -54,7 +65,7 @@ class AppSettingsController extends ChangeNotifier {
     final sanitized = await _withoutMissingFiles(loaded);
     _settings = sanitized;
     if (sanitized != loaded) {
-      await store.save(sanitized);
+      await persist();
     }
     notifyListeners();
   }
@@ -125,12 +136,25 @@ class AppSettingsController extends ChangeNotifier {
     ),
   );
 
-  Future<void> persist() async {
-    try {
-      await store?.save(_settings);
-    } catch (_) {
-      // The settings remain active in memory. Retry when the app is paused.
-    }
+  Future<void> persist() {
+    final target = store;
+    if (target == null) return _pendingSave;
+    final revision = ++_revision;
+    final current = _settings;
+    // Skip intermediate slider positions queued behind a slow save.
+    _pendingSave = _pendingSave.then((_) async {
+      if (revision != _revision) return;
+      var failed = false;
+      try {
+        await target.save(current);
+      } catch (_) {
+        failed = true;
+      }
+      if (_disposed || revision != _revision || _saveFailed == failed) return;
+      _saveFailed = failed;
+      notifyListeners();
+    });
+    return _pendingSave;
   }
 
   Future<void> selectTheme(String value) {

@@ -10,6 +10,9 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get settingsSaveFailed => 'Не удалось сохранить настройки.';
+
+  @override
   String get newRecord => 'Новый рекорд!';
 
   @override

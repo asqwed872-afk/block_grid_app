@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "settingsSaveFailed": "Couldn’t save settings.",
   "newRecord": "New best!",
   "bestSaveFailed": "Couldn’t save your best score.",
   "bestResetFailed": "Couldn’t reset your best score.",
