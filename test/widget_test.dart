@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:block_grid_app/game/game_controller.dart';
+import 'package:block_grid_app/game/models.dart';
+import 'package:block_grid_app/game/piece_catalog.dart';
 import 'package:block_grid_app/game/settings_controller.dart';
 import 'package:block_grid_app/ui/board_view.dart';
 import 'package:block_grid_app/ui/game_screen.dart';
@@ -10,6 +12,66 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  for (final secondSlot in [0, 1]) {
+    testWidgets('a second finger on slot $secondSlot cannot take over a drag', (
+      tester,
+    ) async {
+      final game = GameController(rng: Random(1));
+      await game.newGame();
+      game.tray = [
+        TrayPiece(PieceCatalog.byId('E01'), 0),
+        TrayPiece(PieceCatalog.byId('E02'), 1),
+        TrayPiece(PieceCatalog.byId('E06'), 2),
+      ];
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(controller: game, settings: AppSettingsController()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final board = tester.getRect(find.byType(BoardView));
+      final cell = board.width / 8;
+      final slots = find.byType(PieceCells);
+      Future<TestGesture> drag(int slot, int pointer, Offset target) async {
+        final finger = await tester.startGesture(
+          tester.getCenter(slots.at(slot)),
+          pointer: pointer,
+        );
+        await finger.moveBy(const Offset(0, -40));
+        await finger.moveTo(board.topLeft + target + const Offset(0, 80));
+        await tester.pump();
+        return finger;
+      }
+
+      final first = await drag(0, 1, Offset(1.5 * cell, 2 * cell));
+      final second = await drag(secondSlot, 2, Offset(6 * cell, 6 * cell));
+      final preview = tester.widget<BoardView>(find.byType(BoardView)).preview;
+      expect(preview?.cells, {(1, 1)});
+      await first.up();
+      await tester.pump();
+      expect(game.lastPlacedCells, {(1, 1)});
+      expect(game.tray.first, isNull);
+      expect(game.tray[1]?.def.id, 'E02');
+      await second.up();
+      await tester.pumpAndSettle();
+      expect(game.piecesPlaced, 1);
+      expect(game.score, 1);
+
+      // The next drag must also survive the other finger lifting first.
+      final next = await drag(0, 3, Offset(3 * cell, 4 * cell));
+      final extra = await drag(1, 4, Offset(6 * cell, 6 * cell));
+      await extra.up();
+      await tester.pump();
+      expect(game.piecesPlaced, 1);
+      await next.up();
+      await tester.pumpAndSettle();
+      expect(game.lastPlacedCells, {(3, 2), (3, 3)});
+      expect(game.piecesPlaced, 2);
+      expect(game.score, 3);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('shows score, best, restart and board', (tester) async {
     await tester.pumpWidget(
       localizedApp(

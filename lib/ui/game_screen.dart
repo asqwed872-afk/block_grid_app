@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -41,6 +42,8 @@ class _GameScreenState extends State<GameScreen>
   final _boardKey = GlobalKey();
   final _slotKeys = [GlobalKey(), GlobalKey(), GlobalKey()];
 
+  // Only the finger that touched the tray first can move or drop a piece.
+  ({int pointer, Offset start})? _contact;
   int? _dragSlot;
   Offset? _ghostTopLeft; // in stack coordinates
   PlacementPreview? _preview;
@@ -92,7 +95,7 @@ class _GameScreenState extends State<GameScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _syncTimer(state);
-    if (state != AppLifecycleState.resumed && _dragSlot != null) {
+    if (state != AppLifecycleState.resumed) {
       // Discard the preview so a pointer-up after resume cannot place a piece.
       _endDrag(place: false);
     }
@@ -114,12 +117,16 @@ class _GameScreenState extends State<GameScreen>
     return box?.globalToLocal(global);
   }
 
-  void _onDragUpdate(DragUpdateDetails details) {
-    final slot = _dragSlot;
-    if (slot == null) return;
+  void _onDragUpdate(int slot, PointerMoveEvent event) {
+    final contact = _contact;
+    if (contact == null || event.pointer != contact.pointer) return;
+    if (_dragSlot == null &&
+        (event.position - contact.start).distance < kTouchSlop) {
+      return;
+    }
     final piece = _c.tray[slot];
     if (piece == null) return;
-    final local = _toStackLocal(details.globalPosition);
+    final local = _toStackLocal(event.position);
     final boardBox = _boardKey.currentContext?.findRenderObject() as RenderBox?;
     if (local == null || boardBox == null) return;
 
@@ -134,6 +141,14 @@ class _GameScreenState extends State<GameScreen>
     final anchorRow = ((ghost.dy - boardOrigin.dy) / _cellSize).round();
 
     setState(() {
+      if (_dragSlot == null) {
+        _dragSlot = slot;
+        _returnCtrl.stop();
+        _returnPiece = null;
+        _returnFrom = null;
+        _returnTo = null;
+        _returnSlot = null;
+      }
       _ghostTopLeft = ghost;
       _preview = _c.previewAt(slot, anchorRow, anchorCol);
     });
@@ -176,7 +191,9 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _endDrag({required bool place}) {
+    _contact = null;
     final slot = _dragSlot;
+    if (slot == null) return;
     final preview = _preview;
     final fromGhost = _ghostTopLeft;
     setState(() {
@@ -184,8 +201,8 @@ class _GameScreenState extends State<GameScreen>
       _ghostTopLeft = null;
       _preview = null;
     });
-    if (!place || slot == null || preview == null || !preview.valid) {
-      if (slot != null && fromGhost != null) _startReturn(slot, fromGhost);
+    if (!place || preview == null || !preview.valid) {
+      if (fromGhost != null) _startReturn(slot, fromGhost);
       return;
     }
     if (_c.place(slot, preview.anchorRow, preview.anchorCol)) {
@@ -215,6 +232,7 @@ class _GameScreenState extends State<GameScreen>
     setState(() {
       _returnCtrl.stop();
       _showPopup = false;
+      _contact = null;
       _returnPiece = null;
       _returnFrom = null;
       _returnTo = null;
@@ -538,19 +556,19 @@ class _GameScreenState extends State<GameScreen>
     }
     return KeyedSubtree(
       key: _slotKeys[slot],
-      child: GestureDetector(
+      child: Listener(
         behavior: HitTestBehavior.opaque,
-        onPanStart: (_) => setState(() {
-          _dragSlot = slot;
-          _returnCtrl.stop();
-          _returnPiece = null;
-          _returnFrom = null;
-          _returnTo = null;
-          _returnSlot = null;
-        }),
-        onPanUpdate: _onDragUpdate,
-        onPanEnd: (_) => _endDrag(place: true),
-        onPanCancel: () => _endDrag(place: false),
+        onPointerDown: (event) {
+          if (event.buttons != kPrimaryButton) return;
+          _contact ??= (pointer: event.pointer, start: event.position);
+        },
+        onPointerMove: (event) => _onDragUpdate(slot, event),
+        onPointerUp: (event) {
+          if (_contact?.pointer == event.pointer) _endDrag(place: true);
+        },
+        onPointerCancel: (event) {
+          if (_contact?.pointer == event.pointer) _endDrag(place: false);
+        },
         child: trayChild,
       ),
     );
