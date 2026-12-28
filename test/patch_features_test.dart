@@ -24,6 +24,7 @@ import 'test_locale_helper.dart';
 class FakeGameSnapshotStore implements GameSnapshotStore {
   GameSnapshot? stored;
   Completer<void>? blockedSave;
+  bool failWrites = false;
   int saves = 0;
   int clears = 0;
 
@@ -33,12 +34,14 @@ class FakeGameSnapshotStore implements GameSnapshotStore {
   @override
   Future<void> save(GameSnapshot snapshot) async {
     if (blockedSave != null) await blockedSave!.future;
+    if (failWrites) throw StateError('Save failed');
     stored = snapshot;
     saves++;
   }
 
   @override
   Future<void> clear() async {
+    if (failWrites) throw StateError('Clear failed');
     stored = null;
     clears++;
   }
@@ -624,6 +627,58 @@ void main() {
       expect(find.text('Счёт'), findsOneWidget);
       expect(c.score, 42);
       expect(c.board[0], 3);
+    });
+
+    testWidgets('failed save keeps Continue and retry writes the latest game', (
+      tester,
+    ) async {
+      final store = FakeGameSnapshotStore();
+      final game = GameController(gameStore: store, rng: Random(1));
+      await game.newGame();
+      await game.saveCurrentGame();
+      await tester.pumpWidget(
+        localizedApp(
+          home: AppRoot(controller: game, settings: AppSettingsController()),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.tap(find.text('Продолжить'));
+      await tester.pumpAndSettle();
+      store.failWrites = true;
+      game.score = 42;
+      game.board[0] = 3;
+      await tester.tap(find.text('В меню'));
+      await tester.pumpAndSettle();
+      expect(game.hasSavedGame, isFalse);
+      expect(store.stored?.score, 0);
+      expect(find.text('Повторить'), findsOneWidget);
+      await tester.tap(find.text('Продолжить'));
+      await tester.pumpAndSettle();
+      expect(game.score, 42);
+      expect(game.board[0], 3);
+      store.failWrites = false;
+      await tester.tap(find.text('Повторить'));
+      await tester.pumpAndSettle();
+      expect(find.text('Повторить'), findsNothing);
+      expect(game.hasSavedGame, isTrue);
+      expect(store.stored?.score, 42);
+      expect(store.stored?.board[0], 3);
+    });
+
+    test('retry after a failed restart removes the previous game', () async {
+      final store = FakeGameSnapshotStore();
+      final game = GameController(gameStore: store);
+      await game.newGame();
+      game.score = 42;
+      await game.saveCurrentGame();
+      store.failWrites = true;
+      await game.restart();
+      expect(game.saveFailed, isTrue);
+      expect(store.stored?.score, 42);
+      store.failWrites = false;
+      await game.retrySave();
+      expect(game.saveFailed, isFalse);
+      expect(store.stored, isNull);
     });
 
     testWidgets('new game from menu waits for confirmation', (tester) async {

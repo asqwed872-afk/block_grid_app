@@ -145,12 +145,19 @@ class SharedPrefsGameSnapshotStore implements GameSnapshotStore {
   @override
   Future<void> save(GameSnapshot snapshot) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(GameConfig.savedGameKey, jsonEncode(snapshot.toJson()));
+    if (!await prefs.setString(
+      GameConfig.savedGameKey,
+      jsonEncode(snapshot.toJson()),
+    )) {
+      throw StateError('Could not write saved game');
+    }
   }
 
   @override
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(GameConfig.savedGameKey);
+    if (!await prefs.remove(GameConfig.savedGameKey)) {
+      throw StateError('Could not remove saved game');
+    }
   }
 }

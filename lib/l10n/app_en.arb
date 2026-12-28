@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "saveFailed": "Save failed. Progress may be lost when you close the game.",
+  "retrySave": "Retry",
   "newGame": "New game",
   "newGameTitle": "Start a new game?",
   "newGameWarning": "Your current game will be lost. Your best score will stay.",

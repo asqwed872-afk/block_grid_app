@@ -217,46 +217,95 @@ class _AppRootState extends State<AppRoot> {
     return AnimatedBuilder(
       animation: Listenable.merge([widget.controller, widget.settings]),
       builder: (context, _) {
-        if (_inMenu) {
-          return MenuScreen(
-            best: widget.controller.best,
-            audio: widget.audio,
-            sfxEnabled: widget.settings.sfxAudible,
-            hasSavedGame: widget.controller.hasSavedGame,
-            savedScore: widget.controller.score,
-            onContinue: widget.controller.hasSavedGame
-                ? () => setState(() => _inMenu = false)
-                : null,
-            onPlay: () {
-              unawaited(widget.controller.newGame());
-              setState(() => _inMenu = false);
-            },
-            onSettings: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SettingsScreen(
-                    game: widget.controller,
-                    settings: widget.settings,
-                    audio: widget.audio,
-                  ),
-                ),
-              );
-            },
-          );
-        }
-        return PopScope<void>(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _returnToMenu();
-          },
-          child: GameScreen(
-            controller: widget.controller,
-            settings: widget.settings,
-            audio: widget.audio,
-            onMenu: _returnToMenu,
-          ),
+        return Column(
+          children: [
+            Expanded(child: _currentScreen(context)),
+            if (widget.controller.saveFailed)
+              _SaveWarning(onRetry: widget.controller.retrySave),
+          ],
         );
       },
+    );
+  }
+
+  Widget _currentScreen(BuildContext context) {
+    if (_inMenu) {
+      return MenuScreen(
+        best: widget.controller.best,
+        audio: widget.audio,
+        sfxEnabled: widget.settings.sfxAudible,
+        hasSavedGame: widget.controller.canContinue,
+        savedScore: widget.controller.score,
+        onContinue: widget.controller.canContinue
+            ? () => setState(() => _inMenu = false)
+            : null,
+        onPlay: () {
+          unawaited(widget.controller.newGame());
+          setState(() => _inMenu = false);
+        },
+        onSettings: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SettingsScreen(
+                game: widget.controller,
+                settings: widget.settings,
+                audio: widget.audio,
+              ),
+            ),
+          );
+        },
+      );
+    }
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _returnToMenu();
+      },
+      child: GameScreen(
+        controller: widget.controller,
+        settings: widget.settings,
+        audio: widget.audio,
+        onMenu: _returnToMenu,
+      ),
+    );
+  }
+}
+
+class _SaveWarning extends StatelessWidget {
+  const _SaveWarning({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.errorContainer,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  l10n.saveFailed,
+                  style: TextStyle(color: colors.onErrorContainer),
+                ),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: colors.onErrorContainer,
+              ),
+              onPressed: onRetry,
+              child: Text(l10n.retrySave),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

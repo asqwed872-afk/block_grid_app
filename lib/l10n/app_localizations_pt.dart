@@ -10,6 +10,13 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get saveFailed =>
+      'Não foi possível guardar. Ao sair, podes perder o progresso.';
+
+  @override
+  String get retrySave => 'Tentar de novo';
+
+  @override
   String get newGame => 'Novo jogo';
 
   @override
@@ -272,6 +279,13 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get saveFailed =>
+      'Não foi possível salvar. Ao sair, você pode perder o progresso.';
+
+  @override
+  String get retrySave => 'Tentar de novo';
 
   @override
   String get newGame => 'Nova partida';

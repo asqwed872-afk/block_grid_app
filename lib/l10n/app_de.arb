@@ -1,5 +1,7 @@
 {
   "@@locale": "de",
+  "saveFailed": "Speichern fehlgeschlagen. Beim Beenden kann Fortschritt verloren gehen.",
+  "retrySave": "Erneut versuchen",
   "newGame": "Neues Spiel",
   "newGameTitle": "Neues Spiel starten?",
   "newGameWarning": "Das aktuelle Spiel geht verloren. Dein Rekord bleibt erhalten.",

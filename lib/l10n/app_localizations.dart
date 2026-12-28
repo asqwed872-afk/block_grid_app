@@ -107,6 +107,18 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @saveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. Progress may be lost when you close the game.'**
+  String get saveFailed;
+
+  /// No description provided for @retrySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retrySave;
+
   /// No description provided for @newGame.
   ///
   /// In en, this message translates to:

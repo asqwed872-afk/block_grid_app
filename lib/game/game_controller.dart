@@ -49,6 +49,15 @@ class GameController extends ChangeNotifier {
     level: AdaptiveDifficulty.off,
   );
   Future<void> _pendingWrite = Future<void>.value();
+  int _writeRevision = 0;
+  bool _lastWriteWasClear = false;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   /// 64 cells, row-major; -1 = empty, otherwise a cosmetic color index.
   List<int> board = List.filled(_n * _n, -1);
@@ -63,6 +72,8 @@ class GameController extends ChangeNotifier {
   bool gameOver = false;
   bool hasActiveRun = false;
   bool hasSavedGame = false;
+  bool saveFailed = false;
+  bool get canContinue => hasActiveRun && !gameOver;
 
   int elapsedSeconds = 0;
   int linesCleared = 0;
@@ -183,6 +194,7 @@ class GameController extends ChangeNotifier {
     }
     hasActiveRun = true;
     hasSavedGame = true;
+    saveFailed = false;
     notifyListeners();
     return true;
   }
@@ -190,12 +202,11 @@ class GameController extends ChangeNotifier {
   Future<void> saveCurrentGame() {
     if (gameOver) return clearSavedGame();
     if (!hasActiveRun) return _pendingWrite;
-    final changed = !hasSavedGame;
-    hasSavedGame = true;
-    final write = _writeSnapshot(_toSnapshot());
-    if (changed) notifyListeners();
-    return write;
+    return _writeSnapshot(_toSnapshot());
   }
+
+  Future<void> retrySave() =>
+      _lastWriteWasClear ? clearSavedGame() : saveCurrentGame();
 
   Future<void> clearSavedGame() {
     final changed = hasSavedGame;
@@ -210,7 +221,10 @@ class GameController extends ChangeNotifier {
   Future<void> _writeSnapshot(GameSnapshot? snapshot) {
     final target = gameStore;
     if (target == null) return _pendingWrite;
+    final revision = ++_writeRevision;
+    _lastWriteWasClear = snapshot == null;
     _pendingWrite = _pendingWrite.then((_) async {
+      var failed = false;
       try {
         if (snapshot == null) {
           await target.clear();
@@ -218,8 +232,15 @@ class GameController extends ChangeNotifier {
           await target.save(snapshot);
         }
       } catch (_) {
-        // Keep playing in memory and allow the next save to retry.
+        failed = true;
       }
+      // Only the latest request can report a result for the current run.
+      if (_disposed || revision != _writeRevision) return;
+      final saved = !failed && snapshot != null;
+      if (saveFailed == failed && hasSavedGame == saved) return;
+      saveFailed = failed;
+      hasSavedGame = saved;
+      notifyListeners();
     });
     return _pendingWrite;
   }
@@ -360,7 +381,6 @@ class GameController extends ChangeNotifier {
     }
     _checkGameOver();
     hasActiveRun = !gameOver;
-    hasSavedGame = hasActiveRun;
     unawaited(_writeSnapshot(gameOver ? null : _toSnapshot()));
     notifyListeners();
     return true;

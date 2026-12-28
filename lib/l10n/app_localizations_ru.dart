@@ -10,6 +10,13 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get saveFailed =>
+      'Сбой сохранения. При выходе можно потерять прогресс.';
+
+  @override
+  String get retrySave => 'Повторить';
+
+  @override
   String get newGame => 'Новая игра';
 
   @override

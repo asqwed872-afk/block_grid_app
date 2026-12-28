@@ -1,5 +1,7 @@
 {
   "@@locale": "fr",
+  "saveFailed": "Échec de la sauvegarde. Vous risquez de perdre votre progression en quittant le jeu.",
+  "retrySave": "Réessayer",
   "newGame": "Nouvelle partie",
   "newGameTitle": "Commencer une nouvelle partie ?",
   "newGameWarning": "La partie en cours sera perdue. Votre record sera conservé.",

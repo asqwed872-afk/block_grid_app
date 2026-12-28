@@ -1,5 +1,7 @@
 {
   "@@locale": "es",
+  "saveFailed": "No se pudo guardar. Al salir podrías perder el progreso.",
+  "retrySave": "Reintentar",
   "newGame": "Nueva partida",
   "newGameTitle": "¿Empezar una nueva partida?",
   "newGameWarning": "Perderás la partida actual. Conservarás tu récord.",

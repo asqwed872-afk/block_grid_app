@@ -10,6 +10,13 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get saveFailed =>
+      'Speichern fehlgeschlagen. Beim Beenden kann Fortschritt verloren gehen.';
+
+  @override
+  String get retrySave => 'Erneut versuchen';
+
+  @override
   String get newGame => 'Neues Spiel';
 
   @override

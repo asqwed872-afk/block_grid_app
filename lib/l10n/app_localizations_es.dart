@@ -10,6 +10,13 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get saveFailed =>
+      'No se pudo guardar. Al salir podrías perder el progreso.';
+
+  @override
+  String get retrySave => 'Reintentar';
+
+  @override
   String get newGame => 'Nueva partida';
 
   @override

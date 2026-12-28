@@ -1,5 +1,7 @@
 {
   "@@locale": "pt_BR",
+  "saveFailed": "Não foi possível salvar. Ao sair, você pode perder o progresso.",
+  "retrySave": "Tentar de novo",
   "newGame": "Nova partida",
   "newGameTitle": "Começar uma nova partida?",
   "newGameWarning": "Você perderá a partida atual. Seu recorde será mantido.",
