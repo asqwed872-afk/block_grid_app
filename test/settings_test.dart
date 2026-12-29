@@ -858,6 +858,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the theme sample reflects the remaining tray without changing a run',
+    (tester) async {
+      final game = GameController(rng: Random(1));
+      final settings = AppSettingsController(
+        initial: const AppSettings(localeCode: 'ru'),
+      );
+      await tester.pumpWidget(
+        BlockGridApp(controller: game, settings: settings),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Настройки'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Выбрать фон'),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      final board = find.byType(BoardView);
+      final pieces = find.byType(PieceCells);
+      expect(tester.widget<BoardView>(board).board, contains(4));
+      expect(game.canContinue, isFalse);
+      expect(pieces, findsNWidgets(3));
+      await game.newGame();
+      expect(game.place(0, 0, 0), isTrue);
+      await tester.pumpAndSettle();
+      final saved = List.of(game.board);
+      final score = game.score;
+      for (final theme in ['light', 'gradient', 'dark']) {
+        await settings.selectTheme(theme);
+        await tester.pumpAndSettle();
+        expect(tester.widget<BoardView>(board).board, saved);
+        expect(tester.widget<BoardView>(board).animationsEnabled, isFalse);
+        expect(pieces, findsNWidgets(2));
+        expect(tester.widget<PieceCells>(pieces.first).def, game.tray[1]?.def);
+        expect(game.score, score);
+        expect(game.piecesPlaced, 1);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('a custom background is the only selected option until removed', (
     tester,
   ) async {

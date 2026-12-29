@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../audio/game_audio.dart';
 import '../game/game_config.dart';
 import '../game/game_controller.dart';
+import '../game/models.dart';
+import '../game/piece_catalog.dart';
 import '../game/settings_controller.dart';
 import '../game/settings_store.dart';
 import '../l10n/app_localizations.dart';
@@ -522,6 +524,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _previewPosition() {
+    // Keep an active run untouched. Without a save, show a fixed example
+    // with all six colors so switching themes is easy to compare.
+    final board = game.canContinue
+        ? game.board
+        : (List<int>.filled(64, -1)
+            ..fillRange(9, 12, 4)
+            ..[18] = 4
+            ..fillRange(20, 23, 3)
+            ..[30] = 3
+            ..fillRange(41, 43, 5)
+            ..fillRange(49, 51, 5));
+    final pieces = game.canContinue
+        ? game.tray.nonNulls
+        : [
+            TrayPiece(PieceCatalog.byId('E07'), 0),
+            TrayPiece(PieceCatalog.byId('M05'), 1),
+            TrayPiece(PieceCatalog.byId('E05'), 2),
+          ];
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BoardView(
+              board: board,
+              size: 80,
+              preview: null,
+              animationsEnabled: false,
+            ),
+            const SizedBox(width: 16),
+            for (final piece in pieces)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: PieceCells(
+                  def: piece.def,
+                  cellSize: 14,
+                  colorIndex: piece.colorIndex,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _backgroundPreview(
     BuildContext context,
     AppLocalizations l10n,
@@ -550,23 +599,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               width: double.infinity,
               child: AppBackground(
                 settings: current,
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Container(
-                          width: 28,
-                          height: 28,
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: BoardPalette.of(context).piece(i),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                child: _previewPosition(),
               ),
             ),
           ),
