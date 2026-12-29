@@ -622,6 +622,38 @@ void main() {
     expect(find.text('System'), findsOneWidget);
   });
 
+  testWidgets('audio changes reach players without rebuilding the app theme', (
+    tester,
+  ) async {
+    final audio = FakeGameAudio();
+    final store = FakeSettingsStore();
+    final settings = AppSettingsController(store: store);
+    await tester.pumpWidget(
+      BlockGridApp(
+        controller: GameController(),
+        settings: settings,
+        audio: audio,
+      ),
+    );
+    final app = find.byType(MaterialApp);
+    final original = tester.widget(app);
+    for (final volume in [0.2, 0.3, 0.3, 0.5, 0.0]) {
+      await settings.setSfxVolume(volume);
+      await tester.pump();
+      expect(tester.widget(app), same(original));
+      expect(audio.lastSettings?.sfxVolume, volume);
+      expect(
+        tester.widget<MenuScreen>(find.byType(MenuScreen)).sfxEnabled,
+        volume > 0,
+      );
+    }
+    expect(store.saves, 4);
+    await settings.setLocaleCode('ru');
+    await tester.pumpAndSettle();
+    expect(tester.widget(app), isNot(same(original)));
+    expect(find.text('Играть'), findsOneWidget);
+  });
+
   test('a slow slider save cannot overwrite a later setting', () async {
     final first = Completer<void>();
     final store = FakeSettingsStore()..blockedSave = first;

@@ -155,23 +155,29 @@ class BlockGridApp extends StatefulWidget {
 class _BlockGridAppState extends State<BlockGridApp>
     with WidgetsBindingObserver {
   bool _inBackground = false;
+  late AppSettings _appearance;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.settings.addListener(_syncAudio);
+    _appearance = widget.settings.settings;
+    widget.settings.addListener(_syncSettings);
     final state = WidgetsBinding.instance.lifecycleState;
     _inBackground = state != null && state != AppLifecycleState.resumed;
     if (_inBackground) unawaited(widget.audio.pauseMusic());
     unawaited(widget.audio.applySettings(widget.settings.settings));
   }
 
-  void _syncAudio() {
+  void _syncSettings() {
     final current = widget.settings.settings;
-    SystemChrome.setSystemUIOverlayStyle(
-      AppVisuals.systemUiOverlayStyle(current),
-    );
+    // Audio sliders update live. Only the locale, theme and photo affect the
+    // MaterialApp and system bars. Screens listen to their own settings.
+    if (current.themeCode != _appearance.themeCode ||
+        current.customBackgroundPath != _appearance.customBackgroundPath ||
+        current.localeCode != _appearance.localeCode) {
+      setState(() => _appearance = current);
+    }
     unawaited(widget.audio.applySettings(current));
   }
 
@@ -179,8 +185,8 @@ class _BlockGridAppState extends State<BlockGridApp>
   void didUpdateWidget(covariant BlockGridApp oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.settings != widget.settings) {
-      oldWidget.settings.removeListener(_syncAudio);
-      widget.settings.addListener(_syncAudio);
+      oldWidget.settings.removeListener(_syncSettings);
+      widget.settings.addListener(_syncSettings);
     }
     if (oldWidget.audio != widget.audio) {
       unawaited(oldWidget.audio.dispose());
@@ -188,7 +194,8 @@ class _BlockGridAppState extends State<BlockGridApp>
     }
     if (oldWidget.audio != widget.audio ||
         oldWidget.settings != widget.settings) {
-      _syncAudio();
+      _appearance = widget.settings.settings;
+      unawaited(widget.audio.applySettings(_appearance));
     }
   }
 
@@ -210,38 +217,33 @@ class _BlockGridAppState extends State<BlockGridApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.settings.removeListener(_syncAudio);
+    widget.settings.removeListener(_syncSettings);
     unawaited(widget.audio.dispose());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.settings,
-      builder: (context, _) {
-        final current = widget.settings.settings;
-        return MaterialApp(
-          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: widget.settings.locale,
-          debugShowCheckedModeBanner: false,
-          theme: AppVisuals.themeFor(current),
-          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-            value: AppVisuals.systemUiOverlayStyle(current),
-            child: AppBackground(
-              settings: current,
-              child: child ?? const SizedBox.shrink(),
-            ),
-          ),
-          home: AppRoot(
-            controller: widget.controller,
-            settings: widget.settings,
-            audio: widget.audio,
-          ),
-        );
-      },
+    final current = _appearance;
+    return MaterialApp(
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: widget.settings.locale,
+      debugShowCheckedModeBanner: false,
+      theme: AppVisuals.themeFor(current),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppVisuals.systemUiOverlayStyle(current),
+        child: AppBackground(
+          settings: current,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+      home: AppRoot(
+        controller: widget.controller,
+        settings: widget.settings,
+        audio: widget.audio,
+      ),
     );
   }
 }

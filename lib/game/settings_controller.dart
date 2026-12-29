@@ -215,7 +215,14 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   Future<void> _apply(AppSettings next) async {
-    if (deleteUnusedCopy != null) {
+    if (next == _settings) {
+      return _saveFailed ? persist() : _pendingSave;
+    }
+    if (deleteUnusedCopy != null &&
+        (next.customBackgroundPath != customBackgroundPath ||
+            next.customPlaceSoundPath != customPlaceSoundPath ||
+            next.customClearSoundPath != customClearSoundPath ||
+            next.customLoseSoundPath != customLoseSoundPath)) {
       _pendingCleanup.addAll(_mediaPaths(_settings));
       _pendingCleanup.removeAll(_mediaPaths(next));
     }
