@@ -66,24 +66,34 @@ class MenuScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _menu);
+
+  Widget _menu(BuildContext context, BoxConstraints bounds) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final board = savedBoard;
     final resume = hasSavedGame && onContinue != null;
-    final introduceRules = !resume && best == 0;
-    final height =
-        MediaQuery.sizeOf(context).height -
-        MediaQuery.paddingOf(context).vertical;
-    final compact = height < 600;
-    final logoSize = compact ? (height - 350).clamp(80.0, 130.0) : 140.0;
+    // The save warning takes space outside this screen.
+    final padding = MediaQuery.paddingOf(context);
+    final height = bounds.maxHeight - padding.vertical;
+    final width = bounds.maxWidth - padding.horizontal;
+    final compact = height < 600 || width < 310;
+    final side = compact ? 20.0 : 32.0;
+    final contentWidth = width - 2 * side;
+    final inlineRules = (!resume && best == 0) || contentWidth < 176;
+    final preferredSize = compact ? (height - 350).clamp(80.0, 130.0) : 140.0;
+    // Reserve room on both sides to keep the board centered next to Help.
+    final logoSize = (contentWidth - (inlineRules ? 0 : 96)).clamp(
+      0.0,
+      preferredSize,
+    );
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 20 : 32,
+              horizontal: side,
               vertical: compact ? 10 : 24,
             ),
             child: Column(
@@ -126,7 +136,7 @@ class MenuScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    if (!introduceRules)
+                    if (!inlineRules)
                       Align(
                         alignment: Alignment.topRight,
                         child: IconButton(
@@ -205,7 +215,7 @@ class MenuScreen extends StatelessWidget {
                     ),
                     child: Text(l10n.play),
                   ),
-                if (introduceRules) ...[
+                if (inlineRules) ...[
                   SizedBox(height: compact ? 2 : 8),
                   TextButton.icon(
                     onPressed: () => _showRules(context),
@@ -226,7 +236,7 @@ class MenuScreen extends StatelessWidget {
                 SizedBox(
                   height: compact
                       ? 12
-                      : introduceRules
+                      : inlineRules
                       ? 16
                       : 32,
                 ),

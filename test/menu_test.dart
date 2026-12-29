@@ -140,6 +140,36 @@ void main() {
     }
   });
 
+  testWidgets(
+    'help and settings stay clear of a saved board in a narrow menu',
+    (tester) async {
+      tester.view.physicalSize = const Size(240, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = GameController(rng: Random(4))..best = 112;
+      await game.newGame();
+      game.board[1] = 4;
+      await tester.pumpWidget(
+        localizedApp(
+          home: AppRoot(controller: game, settings: AppSettingsController()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final help = find.widgetWithIcon(IconButton, Icons.help_outline_rounded);
+      final board = find.byType(BoardView);
+      expect(tester.getRect(help).overlaps(tester.getRect(board)), isFalse);
+      expect(tester.getSize(help).width, greaterThanOrEqualTo(48));
+      tester.view.physicalSize = const Size(360, 600);
+      game.saveFailed = true;
+      game.notifyListeners();
+      await tester.pumpAndSettle();
+      expect(tester.getSize(board).width, lessThan(140));
+      expect(find.text('Настройки').hitTestable(), findsOneWidget);
+      expect(find.text('Продолжить').hitTestable(), findsOneWidget);
+      expect(find.text('Повторить').hitTestable(), findsOneWidget);
+    },
+  );
+
   testWidgets('short screens keep settings and replay within reach', (
     tester,
   ) async {
