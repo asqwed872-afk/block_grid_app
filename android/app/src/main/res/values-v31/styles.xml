@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and later supply the launcher icon themselves. -->
+    <style name="LaunchTheme" parent="@style/NormalTheme">
+        <item name="android:windowSplashScreenBackground">@color/launch_surface</item>
+    </style>
+</resources>

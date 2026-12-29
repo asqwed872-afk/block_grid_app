@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import '../game/settings_store.dart';
 
 class AppVisuals {
+  // Matches Android's launch_surface while local preferences are loading.
+  static const darkSurface = Color(0xFF17232B);
+
   // Keep small labels legible even over a completely white photograph.
   static const photoShade = Color(0xB5000000);
 
@@ -69,7 +72,7 @@ class AppVisuals {
           ),
         );
       default:
-        return const BoxDecoration(color: Color(0xFF17232B));
+        return const BoxDecoration(color: darkSurface);
     }
   }
 }

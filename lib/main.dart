@@ -58,7 +58,31 @@ class GameStartup extends StatefulWidget {
 }
 
 class _GameStartupState extends State<GameStartup> {
-  late Future<bool> _loading = _load();
+  late Future<bool> _loading;
+  Timer? _splashTimeout;
+
+  @override
+  void initState() {
+    super.initState();
+    // Skip a one-frame spinner on fast reads. Slow storage must still show
+    // progress, and a failed read must always reveal the retry screen.
+    WidgetsBinding.instance.deferFirstFrame();
+    _splashTimeout = Timer(const Duration(milliseconds: 350), _releaseSplash);
+    _loading = _load().whenComplete(_releaseSplash);
+  }
+
+  void _releaseSplash() {
+    if (_splashTimeout == null) return;
+    _splashTimeout!.cancel();
+    _splashTimeout = null;
+    WidgetsBinding.instance.allowFirstFrame();
+  }
+
+  @override
+  void dispose() {
+    _releaseSplash();
+    super.dispose();
+  }
 
   Future<bool> _load() async {
     final app = widget.app;
@@ -80,7 +104,7 @@ class _GameStartupState extends State<GameStartup> {
           return const Directionality(
             textDirection: TextDirection.ltr,
             child: ColoredBox(
-              color: Color(0xFF18242B),
+              color: AppVisuals.darkSurface,
               child: Center(
                 child: CircularProgressIndicator(color: Color(0xFF8ADEC5)),
               ),

@@ -24,6 +24,7 @@ import 'test_locale_helper.dart';
 
 class FakeGameSnapshotStore implements GameSnapshotStore {
   GameSnapshot? stored;
+  Completer<void>? blockedRead;
   Completer<void>? blockedSave;
   bool failWrites = false;
   bool failReads = false;
@@ -32,6 +33,7 @@ class FakeGameSnapshotStore implements GameSnapshotStore {
 
   @override
   Future<GameSnapshot?> load() async {
+    if (blockedRead != null) await blockedRead!.future;
     if (failReads) throw Exception('Storage unavailable');
     return stored;
   }
@@ -155,6 +157,31 @@ void main() {
   });
 
   group('game save / resume', () {
+    testWidgets('a slow read releases the splash before the menu is ready', (
+      tester,
+    ) async {
+      final read = Completer<void>();
+      final store = FakeGameSnapshotStore()..blockedRead = read;
+      tester.binding.resetFirstFrameSent();
+      await tester.pumpWidget(
+        GameStartup(
+          app: BlockGridApp(
+            controller: GameController(gameStore: store),
+            settings: AppSettingsController(),
+          ),
+        ),
+      );
+      expect(tester.binding.sendFramesToEngine, isFalse);
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.binding.sendFramesToEngine, isTrue);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(AppRoot), findsNothing);
+      read.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AppRoot), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
     testWidgets(
       'a startup read failure allows retry without overwriting the game',
       (tester) async {
