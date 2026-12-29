@@ -49,6 +49,7 @@ class _GameScreenState extends State<GameScreen>
   Offset? _ghostTopLeft; // in stack coordinates
   PlacementPreview? _preview;
   double _cellSize = 40;
+  double _trayHeight = 132;
   bool _showPopup = false;
   Timer? _popupTimer;
 
@@ -158,7 +159,10 @@ class _GameScreenState extends State<GameScreen>
 
   double _trayCellFor(TrayPiece piece, double slotWidth) => min(
     34.0,
-    min((slotWidth - 20) / piece.def.width, 108 / piece.def.height),
+    min(
+      (slotWidth - 20) / piece.def.width,
+      min(108.0, _trayHeight - 12) / piece.def.height,
+    ),
   );
 
   void _startReturn(int slot, Offset from) {
@@ -353,25 +357,39 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Widget _actionLabel(String label) => ConstrainedBox(
+    constraints: const BoxConstraints(maxHeight: 24),
+    child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+  );
+
   Widget _scoreColumn(String label, int value, Color color) {
     return Expanded(
       child: Column(
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 13,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 22),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
+              ),
             ),
           ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$value',
-              style: TextStyle(
-                color: color,
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 38),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$value',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -404,7 +422,12 @@ class _GameScreenState extends State<GameScreen>
                 Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        MediaQuery.sizeOf(context).height < 540 ? 4 : 10,
+                        16,
+                        4,
+                      ),
                       child: Column(
                         children: [
                           Row(
@@ -443,10 +466,7 @@ class _GameScreenState extends State<GameScreen>
                                       Icons.home_outlined,
                                       size: 18,
                                     ),
-                                    label: Text(
-                                      l10n.backToMenu,
-                                      textAlign: TextAlign.center,
-                                    ),
+                                    label: _actionLabel(l10n.backToMenu),
                                     style: FilledButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 8,
@@ -463,10 +483,7 @@ class _GameScreenState extends State<GameScreen>
                                     Icons.replay_rounded,
                                     size: 18,
                                   ),
-                                  label: Text(
-                                    l10n.restart,
-                                    textAlign: TextAlign.center,
-                                  ),
+                                  label: _actionLabel(l10n.restart),
                                   style: OutlinedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
@@ -482,46 +499,52 @@ class _GameScreenState extends State<GameScreen>
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final size = min(
-                            constraints.maxWidth - 16,
+                          // Keep the bottom row reachable with the lifted drag preview.
+                          _trayHeight =
+                              (constraints.maxHeight - constraints.maxWidth + 8)
+                                  .clamp(_ghostLift + 16, 132.0);
+                          final size = max(
+                            0.0,
                             min(
-                              constraints.maxHeight - 8,
-                              constraints.maxWidth,
+                              constraints.maxWidth - 16,
+                              constraints.maxHeight - _trayHeight - 8,
                             ),
                           );
                           _cellSize = size / 8;
-                          return Center(
-                            child: BoardView(
-                              key: _boardKey,
-                              board: _c.board,
-                              size: size,
-                              preview: _preview,
-                              placedCells: _c.lastPlacedCells,
-                              clearedRows: _c.lastClearedRows,
-                              clearedCols: _c.lastClearedCols,
-                              placementSeq: _c.placementSeq,
-                              animationsEnabled:
-                                  widget.settings.animationsEnabled,
-                              previewLinesEnabled:
-                                  widget.settings.previewLinesEnabled,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      height: 132,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
                           final slotWidth = constraints.maxWidth / 3;
-                          return Row(
+                          return Column(
                             children: [
-                              for (var slot = 0; slot < 3; slot++)
-                                Expanded(
-                                  child: Center(
-                                    child: _traySlot(slot, slotWidth),
+                              Expanded(
+                                child: Center(
+                                  child: BoardView(
+                                    key: _boardKey,
+                                    board: _c.board,
+                                    size: size,
+                                    preview: _preview,
+                                    placedCells: _c.lastPlacedCells,
+                                    clearedRows: _c.lastClearedRows,
+                                    clearedCols: _c.lastClearedCols,
+                                    placementSeq: _c.placementSeq,
+                                    animationsEnabled:
+                                        widget.settings.animationsEnabled,
+                                    previewLinesEnabled:
+                                        widget.settings.previewLinesEnabled,
                                   ),
                                 ),
+                              ),
+                              SizedBox(
+                                height: _trayHeight,
+                                child: Row(
+                                  children: [
+                                    for (var slot = 0; slot < 3; slot++)
+                                      Expanded(
+                                        child: Center(
+                                          child: _traySlot(slot, slotWidth),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ],
                           );
                         },

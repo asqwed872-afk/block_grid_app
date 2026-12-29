@@ -12,6 +12,73 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  testWidgets(
+    'short phones keep a usable board with large text in all languages',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final locale in const [
+        Locale('fr'),
+        Locale('de'),
+        Locale('pt', 'BR'),
+        Locale('pt'),
+        Locale('ru'),
+        Locale('en'),
+        Locale('es'),
+      ]) {
+        final game = GameController(rng: Random(1))
+          ..score = 123456
+          ..best = 765432;
+        game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+        await tester.pumpWidget(
+          localizedApp(
+            locale: locale,
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 480),
+                textScaler: TextScaler.linear(1.8),
+                padding: EdgeInsets.only(top: 24, bottom: 16),
+              ),
+              child: GameScreen(
+                key: ValueKey(locale),
+                controller: game,
+                settings: AppSettingsController(),
+                onMenu: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$locale');
+        final board = tester.getRect(find.byType(BoardView));
+        expect(
+          board.width,
+          greaterThanOrEqualTo(216),
+          reason: '$locale $board',
+        );
+        expect(
+          board.top,
+          greaterThanOrEqualTo(
+            tester.getBottomLeft(find.byType(OutlinedButton)).dy,
+          ),
+        );
+        expect(
+          tester.getTopLeft(find.byType(PieceCells).first).dy,
+          greaterThan(board.bottom),
+        );
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(PieceCells).first),
+        );
+        await finger.moveTo(board.bottomRight + Offset(-board.width / 16, 80));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(game.lastPlacedCells, {(7, 7)}, reason: '$locale');
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
   testWidgets('combo feedback does not cover controls or shift the board', (
     tester,
   ) async {
