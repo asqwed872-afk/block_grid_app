@@ -15,11 +15,16 @@ const pieceColors = <Color>[
 
 /// Keep saved color indices stable while matching the contrast of the board.
 class BoardPalette {
-  const BoardPalette._(this.empty, this.pieces);
+  const BoardPalette._(this.surface, this.empty, this.pieces);
+  final Color surface;
   final Color empty;
   final List<Color> pieces;
-  static const dark = BoardPalette._(Color(0xFF263238), pieceColors);
-  static const light = BoardPalette._(Color(0xFFD5DDE4), [
+  static const dark = BoardPalette._(
+    Color(0xFF101C24),
+    Color(0xFF30404C),
+    pieceColors,
+  );
+  static const light = BoardPalette._(Colors.white, Color(0xFFCFD9E3), [
     Color(0xFF168269),
     Color(0xFF356DCB),
     Color(0xFFAB6900),
@@ -281,7 +286,15 @@ class _TilePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cell = size.width / 8;
     if (cell <= 3) return;
-    final brush = Paint();
+    // Keep the gaps visible even on photographs matching the empty cells.
+    final brush = Paint()..color = palette.surface;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(cell * 0.18 + 1.5),
+      ),
+      brush,
+    );
     for (var r = 0; r < 8; r++) {
       for (var c = 0; c < 8; c++) {
         final value = tiles[r * 8 + c];

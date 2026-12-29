@@ -53,6 +53,12 @@ void main() {
     for (final palette in [BoardPalette.light, BoardPalette.dark]) {
       expect(palette.pieces.toSet(), hasLength(6));
       final empty = palette.empty.computeLuminance() + 0.05;
+      final surface = palette.surface.computeLuminance() + 0.05;
+      expect(palette.surface.a, 1);
+      expect(
+        surface > empty ? surface / empty : empty / surface,
+        greaterThanOrEqualTo(1.4),
+      );
       for (final color in palette.pieces) {
         final filled = color.computeLuminance() + 0.05;
         final ratio = filled > empty ? filled / empty : empty / filled;
@@ -90,6 +96,16 @@ void main() {
       }
 
       final initial = await draw();
+      expect(
+        find.byKey(const ValueKey('board-tiles')),
+        paints..rrect(
+          rrect: RRect.fromRectAndRadius(
+            const Rect.fromLTWH(0, 0, 320, 320),
+            Radius.circular(40 * 0.18 + 1.5),
+          ),
+          color: BoardPalette.light.surface,
+        ),
+      );
       final drag = await draw(
         preview: const PlacementPreview(
           valid: true,
