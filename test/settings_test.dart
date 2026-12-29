@@ -495,6 +495,9 @@ void main() {
     await scrollTo('Музыка');
     expect(find.text('Музыка'), findsOneWidget);
     await scrollTo('Свои звуки');
+    expect(find.text('Прослушать'), findsNothing);
+    await tester.tap(find.text('Свои звуки'));
+    await tester.pumpAndSettle();
     expect(find.text('Установка блока'), findsOneWidget);
     expect(find.text('Прослушать'), findsWidgets);
     await scrollTo('Оформление');
@@ -1078,6 +1081,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'language picker $code');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'difficulty picker $code');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       for (var step = 0; step < 8; step++) {

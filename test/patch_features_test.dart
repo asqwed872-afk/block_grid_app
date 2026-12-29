@@ -969,25 +969,25 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('Настройки'));
         await tester.pumpAndSettle();
-        for (final label in [
-          'Сложность',
-          'Выкл.',
-          'Слабая',
-          'Средняя',
-          'Сильная',
-        ]) {
-          await tester.scrollUntilVisible(
-            find.text(label),
-            120,
-            scrollable: find.byType(Scrollable).last,
+        expect(find.text('Выкл.'), findsOneWidget);
+        await tester.tap(find.text('Сложность'));
+        await tester.pumpAndSettle();
+        for (final label in ['Выкл.', 'Слабая', 'Средняя', 'Сильная']) {
+          expect(
+            find.descendant(
+              of: find.byType(SimpleDialog),
+              matching: find.text(label),
+            ),
+            findsOneWidget,
           );
-          expect(find.text(label), findsOneWidget);
         }
         await tester.tap(find.text('Сильная'));
         await tester.pumpAndSettle();
         expect(settings.adaptiveDifficulty, 'strong');
         expect(store.stored.adaptiveDifficulty, 'strong');
         expect(c.adjuster.level, AdaptiveDifficulty.strong);
+        expect(find.text('Сильная'), findsOneWidget);
+        expect(find.byType(SimpleDialog), findsNothing);
       },
     );
   });

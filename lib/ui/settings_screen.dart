@@ -64,35 +64,55 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _selectLanguage(BuildContext context) async {
-    _click();
-    final l10n = AppLocalizations.of(context);
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(l10n.sectionLanguage),
-        children: [
-          for (final code in AppSettings.supportedLocaleCodes)
-            ListTile(
-              selected: code == settings.localeCode,
-              leading: Icon(
-                code == settings.localeCode
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
+  Widget _choiceTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String current,
+    required List<String> options,
+    required String Function(String) label,
+    required Future<void> Function(String) onChanged,
+    String? hint,
+  }) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: Text(label(current)),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () async {
+      _click();
+      final selected = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text(title),
+          children: [
+            for (final code in options)
+              ListTile(
+                selected: code == current,
+                leading: Icon(
+                  code == current
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                ),
+                title: Text(label(code)),
+                onTap: () => Navigator.pop(dialogContext, code),
               ),
-              title: Text(_languageName(l10n, code)),
-              onTap: () => Navigator.pop(dialogContext, code),
-            ),
-        ],
-      ),
-    );
-    if (selected == null ||
-        !context.mounted ||
-        selected == settings.localeCode) {
-      return;
-    }
-    await settings.setLocaleCode(selected);
-  }
+            if (hint != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                child: Text(
+                  hint,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+          ],
+        ),
+      );
+      if (selected == null || !context.mounted || selected == current) {
+        return;
+      }
+      await onChanged(selected);
+    },
+  );
 
   String _languageName(AppLocalizations l10n, String code) {
     switch (code) {
@@ -512,12 +532,24 @@ class SettingsScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
             children: [
-              ListTile(
-                leading: const Icon(Icons.language),
-                title: Text(l10n.sectionLanguage),
-                subtitle: Text(_languageName(l10n, current.localeCode)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _selectLanguage(context),
+              _choiceTile(
+                context,
+                icon: Icons.language,
+                title: l10n.sectionLanguage,
+                current: current.localeCode,
+                options: AppSettings.supportedLocaleCodes,
+                label: (code) => _languageName(l10n, code),
+                onChanged: settings.setLocaleCode,
+              ),
+              _choiceTile(
+                context,
+                icon: Icons.tune_rounded,
+                title: l10n.sectionDifficulty,
+                current: current.adaptiveDifficulty,
+                options: AppSettings.supportedAdaptiveDifficulties,
+                label: (code) => _difficultyName(l10n, code),
+                onChanged: settings.setAdaptiveDifficulty,
+                hint: l10n.difficultyHint,
               ),
               _sectionTitle(context, l10n.sectionGameFeel),
               SwitchListTile(
@@ -599,9 +631,21 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 onChanged: (value) => settings.setMusicVolume(value),
               ),
-              _sectionTitle(context, l10n.sectionCustomSounds),
-              for (final action in GameSoundAction.values)
-                _customSoundTile(context, l10n, action),
+              ExpansionTile(
+                key: const PageStorageKey('custom-sounds'),
+                initiallyExpanded: GameSoundAction.values.any(
+                  (action) => _customSoundPath(action).isNotEmpty,
+                ),
+                expansionAnimationStyle: current.animationsEnabled
+                    ? null
+                    : AnimationStyle.noAnimation,
+                leading: const Icon(Icons.library_music_outlined),
+                title: Text(l10n.sectionCustomSounds),
+                children: [
+                  for (final action in GameSoundAction.values)
+                    _customSoundTile(context, l10n, action),
+                ],
+              ),
               _sectionTitle(context, l10n.sectionAppearance),
               for (final code in AppSettings.supportedThemeCodes)
                 ListTile(
@@ -646,34 +690,6 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              _sectionTitle(context, l10n.sectionDifficulty),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Text(
-                  l10n.difficultyHint,
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              for (final code in AppSettings.supportedAdaptiveDifficulties)
-                ListTile(
-                  leading: Icon(
-                    code == current.adaptiveDifficulty
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: code == current.adaptiveDifficulty
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                  title: Text(_difficultyName(l10n, code)),
-                  selected: code == current.adaptiveDifficulty,
-                  onTap: () {
-                    _click();
-                    settings.setAdaptiveDifficulty(code);
-                  },
-                ),
               _sectionTitle(context, l10n.sectionData),
               ListTile(
                 leading: Icon(Icons.delete_outline, color: scheme.error),
