@@ -66,12 +66,20 @@ class MenuScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final board = savedBoard;
     final resume = hasSavedGame && onContinue != null;
+    final height =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).vertical;
+    final compact = height < 600;
+    final logoSize = compact ? (height - 350).clamp(80.0, 130.0) : 140.0;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 20 : 32,
+              vertical: compact ? 10 : 24,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -84,14 +92,14 @@ class MenuScreen extends StatelessWidget {
                       ExcludeSemantics(
                         child: BoardView(
                           board: board,
-                          size: 140,
+                          size: logoSize,
                           preview: null,
                           animationsEnabled: false,
                         ),
                       )
                     else
                       SizedBox(
-                        width: 140,
+                        width: logoSize,
                         child: GridView.count(
                           crossAxisCount: 3,
                           shrinkWrap: true,
@@ -128,7 +136,7 @@ class MenuScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: compact ? 4 : 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -136,12 +144,12 @@ class MenuScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: scheme.onSurface,
-                      fontSize: 36,
+                      fontSize: compact ? 28 : 36,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-                const SizedBox(height: 32),
+                SizedBox(height: compact ? 12 : 32),
                 if (resume) ...[
                   FilledButton(
                     onPressed: () {
@@ -167,7 +175,7 @@ class MenuScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: compact ? 6 : 12),
                   OutlinedButton(
                     key: const ValueKey('new-game'),
                     onPressed: () async {
@@ -179,7 +187,7 @@ class MenuScreen extends StatelessWidget {
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: scheme.onSurface,
-                      minimumSize: const Size(220, 56),
+                      minimumSize: Size(220, compact ? 48 : 56),
                       textStyle: const TextStyle(fontSize: 20),
                     ),
                     child: Text(l10n.newGame, textAlign: TextAlign.center),
@@ -197,7 +205,7 @@ class MenuScreen extends StatelessWidget {
                     child: Text(l10n.play),
                   ),
                 if (best > 0) ...[
-                  const SizedBox(height: 20),
+                  SizedBox(height: compact ? 8 : 20),
                   Text(
                     l10n.bestValue(best),
                     style: TextStyle(
@@ -206,7 +214,7 @@ class MenuScreen extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 32),
+                SizedBox(height: compact ? 12 : 32),
                 OutlinedButton.icon(
                   onPressed: () {
                     _click();
@@ -223,7 +231,7 @@ class MenuScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: compact ? 6 : 12),
                 OutlinedButton.icon(
                   onPressed: () {
                     _click();

@@ -21,6 +21,38 @@ Future<GameController> pumped(WidgetTester tester, {int best = 0}) async {
 }
 
 void main() {
+  testWidgets('short screens keep settings and replay within reach', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = GameController(rng: Random(1))..best = 500;
+    await game.newGame();
+    game.board[0] = 2;
+    game.score = 123;
+    await tester.pumpWidget(
+      localizedApp(
+        home: AppRoot(controller: game, settings: AppSettingsController()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(BoardView)).width, lessThan(140));
+    expect(find.text('Настройки').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Продолжить'));
+    await tester.pumpAndSettle();
+    game.gameOver = true;
+    game.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('Играть снова').hitTestable(), findsOneWidget);
+    expect(find.text('В меню').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Играть снова'));
+    await tester.pumpAndSettle();
+    expect(game.score, 0);
+    expect(game.best, 500);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'opening the rules preserves a saved game and shows a double clear',
     (tester) async {

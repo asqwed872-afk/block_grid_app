@@ -123,8 +123,8 @@ class RunSummaryScreen extends StatelessWidget {
     );
   }
 
-  Widget _stat(IconData icon, String label) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget _stat(IconData icon, String label, bool compact) => Padding(
+    padding: EdgeInsets.symmetric(vertical: compact ? 2 : 8),
     child: Row(
       children: [
         Icon(icon, size: 21, color: _mint),
@@ -142,6 +142,10 @@ class RunSummaryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final compact =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.paddingOf(context).vertical <
+        640;
     final summary = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -156,27 +160,27 @@ class RunSummaryScreen extends StatelessWidget {
             letterSpacing: 1.1,
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: compact ? 0 : 4),
         Semantics(
           header: true,
           child: Text(
             l10n.runSummaryTitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.white,
-              fontSize: 27,
+              fontSize: compact ? 22 : 27,
               fontWeight: FontWeight.bold,
             ),
           ),
         ),
-        const SizedBox(height: 22),
+        SizedBox(height: compact ? 4 : 22),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             l10n.scoreValue(game.score),
-            style: const TextStyle(
+            style: TextStyle(
               color: _gold,
-              fontSize: 39,
+              fontSize: compact ? 32 : 39,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -198,9 +202,12 @@ class RunSummaryScreen extends StatelessWidget {
               ),
             ],
           ),
-        const SizedBox(height: 24),
+        SizedBox(height: compact ? 8 : 24),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12 : 20,
+            vertical: compact ? 4 : 10,
+          ),
           decoration: BoxDecoration(
             color: const Color(0x661F4055),
             borderRadius: BorderRadius.circular(20),
@@ -211,15 +218,24 @@ class RunSummaryScreen extends StatelessWidget {
               _stat(
                 Icons.view_headline_rounded,
                 l10n.summaryLines(game.linesCleared),
+                compact,
               ),
-              _stat(Icons.bolt_rounded, l10n.summaryMaxCombo(game.maxCombo)),
-              _stat(Icons.timer_outlined, l10n.summaryTime(_time)),
+              _stat(
+                Icons.bolt_rounded,
+                l10n.summaryMaxCombo(game.maxCombo),
+                compact,
+              ),
+              _stat(Icons.timer_outlined, l10n.summaryTime(_time), compact),
               _stat(
                 Icons.grid_view_rounded,
                 l10n.summaryPieces(game.piecesPlaced),
+                compact,
               ),
               if (game.tray.any((piece) => piece != null)) ...[
-                const Divider(color: Color(0x3394DCCC)),
+                Divider(
+                  height: compact ? 6 : 16,
+                  color: const Color(0x3394DCCC),
+                ),
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: _mint),
                   onPressed: () => _viewBoard(context),
@@ -230,13 +246,13 @@ class RunSummaryScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: compact ? 10 : 24),
         FilledButton.icon(
           onPressed: onPlayAgain,
           icon: const Icon(Icons.replay_rounded),
           label: Text(l10n.playAgain, textAlign: TextAlign.center),
           style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 54),
+            minimumSize: Size(0, compact ? 48 : 54),
             backgroundColor: _gold,
             foregroundColor: _ink,
             textStyle: const TextStyle(
@@ -246,7 +262,7 @@ class RunSummaryScreen extends StatelessWidget {
           ),
         ),
         if (onMenu != null) ...[
-          const SizedBox(height: 6),
+          SizedBox(height: compact ? 0 : 6),
           TextButton.icon(
             onPressed: onMenu,
             icon: const Icon(Icons.home_outlined, size: 20),
@@ -275,9 +291,9 @@ class RunSummaryScreen extends StatelessWidget {
           child: SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 20,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 16 : 24,
+                  vertical: compact ? 6 : 20,
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 380),
