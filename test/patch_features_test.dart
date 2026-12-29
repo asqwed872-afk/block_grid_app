@@ -742,6 +742,42 @@ void main() {
       },
     );
 
+    testWidgets(
+      'Continue skips old effects and animates the next move and deal',
+      (tester) async {
+        final game = GameController(rng: Random(1));
+        await game.newGame();
+        game.tray = [
+          for (var i = 0; i < 3; i++) TrayPiece(PieceCatalog.byId('E01'), i),
+        ];
+        game.board.fillRange(1, 8, 2);
+        game.board.fillRange(9, 16, 3);
+        expect(game.place(0, 0, 0), isTrue);
+        await tester.pumpWidget(
+          localizedApp(
+            home: AppRoot(controller: game, settings: AppSettingsController()),
+            locale: const Locale('ru'),
+          ),
+        );
+        await tester.tap(find.text('Продолжить'));
+        await tester.pump();
+        final flash = find.byKey(const ValueKey('line-flash'));
+        final deal = find.ancestor(
+          of: find.byType(PieceCells),
+          matching: find.byType(TweenAnimationBuilder<double>),
+        );
+        expect(flash, findsNothing);
+        expect(deal, findsNothing);
+        expect(game.place(1, 1, 0), isTrue);
+        await tester.pump();
+        expect(flash, findsOneWidget);
+        expect(game.place(2, 2, 0), isTrue);
+        await tester.pump();
+        expect(deal, findsNWidgets(3));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
     testWidgets('back to menu during run saves and Continue restores it', (
       tester,
     ) async {

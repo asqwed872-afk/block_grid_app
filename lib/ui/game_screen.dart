@@ -91,12 +91,31 @@ class _GameScreenState extends State<GameScreen>
   double _returnTrayCell = 30;
   Timer? _runTimer;
   bool _confirmingRestart = false;
+  late int _entryPlacement;
+  int? _resumedTray;
+
+  void _rememberEntry() {
+    // Continue shows the existing position. Only subsequent moves and deals
+    // should replay effects, even when resuming from the in-memory controller.
+    _entryPlacement = _c.placementSeq;
+    _resumedTray = _c.piecesPlaced > 0 ? _c.traySeq : null;
+  }
 
   @override
   void initState() {
     super.initState();
+    _rememberEntry();
     WidgetsBinding.instance.addObserver(this);
     _syncTimer(WidgetsBinding.instance.lifecycleState);
+  }
+
+  @override
+  void didUpdateWidget(covariant GameScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      _rememberEntry();
+      _syncTimer(WidgetsBinding.instance.lifecycleState);
+    }
   }
 
   void _syncTimer(AppLifecycleState? state) {
@@ -476,6 +495,7 @@ class _GameScreenState extends State<GameScreen>
         final l10n = AppLocalizations.of(context);
         final scheme = Theme.of(context).colorScheme;
         final dragged = _dragSlot == null ? null : _c.tray[_dragSlot!];
+        final moved = _c.placementSeq != _entryPlacement;
         return Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(
@@ -587,9 +607,15 @@ class _GameScreenState extends State<GameScreen>
                                           ? null
                                           : pieceColors[dragged.colorIndex %
                                                 pieceColors.length],
-                                      placedCells: _c.lastPlacedCells,
-                                      clearedRows: _c.lastClearedRows,
-                                      clearedCols: _c.lastClearedCols,
+                                      placedCells: moved
+                                          ? _c.lastPlacedCells
+                                          : const {},
+                                      clearedRows: moved
+                                          ? _c.lastClearedRows
+                                          : const {},
+                                      clearedCols: moved
+                                          ? _c.lastClearedCols
+                                          : const {},
                                       placementSeq: _c.placementSeq,
                                       animationsEnabled: _animationsEnabled,
                                       previewLinesEnabled:
@@ -687,7 +713,7 @@ class _GameScreenState extends State<GameScreen>
     final delayMs = slot * 60;
     final totalMs = delayMs + 150;
     final Widget trayChild;
-    if (_animationsEnabled) {
+    if (_animationsEnabled && _c.traySeq != _resumedTray) {
       trayChild = TweenAnimationBuilder<double>(
         key: ValueKey('tray-${_c.traySeq}-$slot-${piece.def.id}'),
         tween: Tween(begin: 0.0, end: 1.0),
