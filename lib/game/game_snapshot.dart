@@ -141,7 +141,7 @@ class SharedPrefsGameSnapshotStore implements GameSnapshotStore {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
       return GameSnapshot.fromJson(Map<String, dynamic>.from(decoded));
-    } catch (_) {
+    } on FormatException {
       return null;
     }
   }

@@ -633,6 +633,45 @@ void main() {
       },
     );
 
+    test(
+      'an unknown shape leaves the stored position intact until a new game',
+      () async {
+        final store = FakeGameSnapshotStore();
+        final game = GameController(gameStore: store);
+        await game.newGame();
+        game.board[0] = 4;
+        await game.saveCurrentGame();
+        final json = store.stored!.toJson();
+        json['tray'] = [
+          null,
+          {'id': 'E01', 'color': 1},
+          {'id': 'unknown', 'color': 2},
+        ];
+        final original = store.stored = GameSnapshot.fromJson(json);
+        final restored = GameController(gameStore: store);
+        expect(await restored.loadSavedGame(), isFalse);
+        expect(restored.canContinue, isFalse);
+        expect(restored.board.first, -1);
+        await restored.saveCurrentGame();
+        expect(store.stored, same(original));
+        await restored.newGame();
+        expect(store.stored, isNull);
+      },
+    );
+
+    test('a recognized position with no moves left is still cleared', () async {
+      final store = FakeGameSnapshotStore();
+      final game = GameController(gameStore: store);
+      await game.newGame();
+      game.board = List.generate(64, (index) => index % 9 == 0 ? -1 : 1);
+      game.tray = [null, null, TrayPiece(PieceCatalog.byId('H03'), 1)];
+      await game.saveCurrentGame();
+      final restored = GameController(gameStore: store);
+      expect(await restored.loadSavedGame(), isFalse);
+      expect(restored.canContinue, isFalse);
+      expect(store.stored, isNull);
+    });
+
     test('corrupt saved json is ignored', () async {
       SharedPreferences.setMockInitialValues({
         GameConfig.savedGameKey: '{bad json',

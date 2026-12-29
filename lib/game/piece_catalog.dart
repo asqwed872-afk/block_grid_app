@@ -61,10 +61,12 @@ class PieceCatalog {
     PieceClass.hard => hard,
   };
 
-  static PieceDef byId(String id) {
-    for (final def in [...easy, ...medium, ...hard]) {
-      if (def.id == id) return def;
-    }
-    throw ArgumentError('unknown piece id: $id');
-  }
+  static final _byId = {
+    for (final def in [...easy, ...medium, ...hard]) def.id: def,
+  };
+
+  static PieceDef? findById(String id) => _byId[id];
+
+  static PieceDef byId(String id) =>
+      findById(id) ?? (throw ArgumentError('unknown piece id: $id'));
 }

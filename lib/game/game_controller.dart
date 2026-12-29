@@ -158,19 +158,21 @@ class GameController extends ChangeNotifier {
     );
   }
 
-  void _restoreSnapshot(GameSnapshot snapshot) {
+  bool _restoreSnapshot(GameSnapshot snapshot) {
     if (snapshot.board.length != _n * _n || snapshot.tray.length != 3) {
-      throw const FormatException('Invalid saved game size');
+      return false;
     }
-    final restoredTray = [
-      for (final saved in snapshot.tray)
-        saved == null
-            ? null
-            : TrayPiece(PieceCatalog.byId(saved.defId), saved.colorIndex),
-    ];
-    if (restoredTray.every((p) => p == null)) {
-      throw const FormatException('Saved tray has no pieces');
+    final restoredTray = <TrayPiece?>[];
+    for (final saved in snapshot.tray) {
+      if (saved == null) {
+        restoredTray.add(null);
+        continue;
+      }
+      final def = PieceCatalog.findById(saved.defId);
+      if (def == null) return false;
+      restoredTray.add(TrayPiece(def, saved.colorIndex));
     }
+    if (restoredTray.every((p) => p == null)) return false;
     board = List<int>.from(snapshot.board);
     tray = restoredTray;
     score = snapshot.score;
@@ -195,6 +197,7 @@ class GameController extends ChangeNotifier {
       windowPlacements: snapshot.windowPlacements,
       windowLines: snapshot.windowLines,
     );
+    return true;
   }
 
   Future<bool> loadSavedGame() async {
@@ -205,12 +208,10 @@ class GameController extends ChangeNotifier {
     final snapshot = await gameStore?.load();
     // A move or restart made during the read owns the newer position.
     if (_disposed || pending != _pendingWrite || snapshot == null) return false;
-    try {
-      _restoreSnapshot(snapshot);
-      _checkGameOver();
-    } catch (_) {
-      return _discardSavedRun();
-    }
+    // Unknown shapes may belong to another version. Only a recognized,
+    // finished game should be erased automatically.
+    if (!_restoreSnapshot(snapshot)) return false;
+    _checkGameOver();
     if (gameOver) return _discardSavedRun();
     hasActiveRun = true;
     hasSavedGame = true;
