@@ -128,6 +128,7 @@ class FakeGameAudio implements GameAudio {
   final List<String> events = [];
   AppSettings? lastSettings;
   bool previewResult = true;
+  Completer<void>? validating;
   bool paused = false;
   bool resumed = false;
   bool disposed = false;
@@ -162,6 +163,7 @@ class FakeGameAudio implements GameAudio {
   @override
   Future<bool> previewFile(String path, {double? volume}) async {
     events.add(volume == 0 ? 'validateFile' : 'previewFile');
+    if (validating != null) await validating!.future;
     return previewResult;
   }
 
@@ -1018,47 +1020,73 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'sound import validates silently while muted and keeps its copy',
-    (tester) async {
-      final service = _DelayedImport();
-      final audio = FakeGameAudio();
-      final settings = AppSettingsController(
-        initial: const AppSettings(sfxEnabled: false),
-      );
-      await tester.pumpWidget(
-        localizedApp(
-          home: SettingsScreen(
-            game: GameController(),
-            settings: settings,
-            media: service,
-            audio: audio,
+  for (final scenario in [
+    'muted',
+    'closed during selection',
+    'closed during validation',
+  ]) {
+    testWidgets(
+      'sound import keeps the file and stops playback when $scenario',
+      (tester) async {
+        final service = _DelayedImport();
+        final audio = FakeGameAudio();
+        final settings = AppSettingsController(
+          initial: AppSettings(sfxEnabled: scenario != 'muted'),
+        );
+        await tester.pumpWidget(
+          localizedApp(
+            home: SettingsScreen(
+              game: GameController(),
+              settings: settings,
+              media: service,
+              audio: audio,
+            ),
           ),
-        ),
-      );
-      final section = find.text('Свои звуки');
-      await tester.scrollUntilVisible(
-        section,
-        150,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(section);
-      await tester.pumpAndSettle();
-      final choose = find.byIcon(Icons.folder_open).first;
-      await tester.ensureVisible(choose);
-      await tester.pumpAndSettle();
-      await tester.tap(choose);
-      await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      service.selection.complete('place_42.wav');
-      await tester.pumpAndSettle();
-      expect(audio.events, ['validateFile']);
-      expect(settings.customPlaceSoundPath, 'place_42.wav');
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(service.deleted, isEmpty);
-    },
-  );
+        );
+        final section = find.text('Свои звуки');
+        await tester.scrollUntilVisible(
+          section,
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(section);
+        await tester.pumpAndSettle();
+        final choose = find.byIcon(Icons.folder_open).first;
+        await tester.ensureVisible(choose);
+        await tester.pumpAndSettle();
+        await tester.tap(choose);
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        final duringValidation = scenario == 'closed during validation';
+        if (duringValidation) {
+          audio.validating = Completer<void>();
+          service.selection.complete('place_42.wav');
+          await tester.pump();
+        }
+        if (scenario != 'muted') {
+          await tester.ensureVisible(section);
+          await tester.pump();
+          await tester.tap(section);
+          await tester.pumpAndSettle();
+          expect(find.text('Прослушать'), findsNothing);
+        }
+        if (duringValidation) {
+          audio.validating!.complete();
+        } else {
+          service.selection.complete('place_42.wav');
+        }
+        await tester.pumpAndSettle();
+        expect(audio.events, [
+          duringValidation ? 'previewFile' : 'validateFile',
+        ]);
+        if (scenario != 'muted') expect(audio.previewStops, 2);
+        expect(settings.customPlaceSoundPath, 'place_42.wav');
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(service.deleted, isEmpty);
+      },
+    );
+  }
 
   testWidgets(
     'screen readers distinguish volume sliders and sound action buttons',

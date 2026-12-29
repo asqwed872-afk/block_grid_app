@@ -38,6 +38,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   AppSettingsController get settings => widget.settings;
   GameAudio get audio => widget.audio;
   String? _pendingImport;
+  bool _validatingSound = false;
   bool _resettingBest = false;
   int _previewRevision = 0;
 
@@ -305,6 +306,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) async {
     if (_pendingImport != null) return;
     _stopPreview();
+    final revision = _previewRevision;
     final l10n = AppLocalizations.of(context);
     final service = widget.media;
     final route = ModalRoute.of(context);
@@ -318,11 +320,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       unused = path;
       if (path == null || !context.mounted || route?.isActive == false) return;
       if (sound != null) {
-        final ok = await audio.previewFile(
-          path,
-          volume: settings.sfxAudible ? null : 0,
-        );
+        final audible =
+            settings.sfxAudible &&
+            revision == _previewRevision &&
+            route?.isCurrent != false;
+        _validatingSound = true;
+        final ok = await audio.previewFile(path, volume: audible ? null : 0);
+        _validatingSound = false;
         if (!context.mounted || route?.isActive == false) return;
+        if (audible &&
+            (revision != _previewRevision || route?.isCurrent == false)) {
+          _stopPreview();
+        }
         if (!ok) {
           _showMessage(context, l10n.customSoundError);
           return;
@@ -357,6 +366,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         sound == null ? l10n.backgroundInvalidError : l10n.customSoundError,
       );
     } finally {
+      _validatingSound = false;
       if (mounted) setState(() => _pendingImport = null);
       if (unused != null) await service.deleteOwnedCopy(unused);
     }
@@ -768,7 +778,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ExpansionTile(
                 key: const PageStorageKey('custom-sounds'),
                 onExpansionChanged: (expanded) {
-                  if (!expanded && _pendingImport == null) _stopPreview();
+                  if (expanded) return;
+                  if (!_validatingSound) {
+                    _stopPreview();
+                  } else {
+                    // Finish validating the selected file even if the player
+                    // closes this section while the decoder is busy.
+                    _previewRevision++;
+                  }
                 },
                 initiallyExpanded: GameSoundAction.values.any(
                   (action) => _customSoundPath(action).isNotEmpty,
