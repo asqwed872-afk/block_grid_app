@@ -85,7 +85,13 @@ class AssetGameAudio implements GameAudio {
     return _sfxQueues[index] = _sfxQueues[index].then(
       (_) => preview && revision != _previewRevision
           ? false
-          : _startEffect(_sfxPool[index], source, volume, epoch),
+          : _startEffect(
+              _sfxPool[index],
+              source,
+              volume,
+              epoch,
+              validateFile: preview && source is DeviceFileSource,
+            ),
     );
   }
 
@@ -93,29 +99,29 @@ class AssetGameAudio implements GameAudio {
     AudioPlayer player,
     Source source,
     double? volume,
-    int epoch,
-  ) async {
-    bool cancelled() =>
-        _disposed || (volume != 0 && (!_sfxActive || epoch != _sfxEpoch));
-    if (cancelled()) return false;
+    int epoch, {
+    required bool validateFile,
+  }) async {
+    bool interrupted() => !_sfxActive || epoch != _sfxEpoch;
+    if (_disposed || (!validateFile && interrupted())) return false;
     try {
       await player.stop();
-      if (cancelled()) return false;
+      if (_disposed) return false;
+      if (interrupted()) {
+        if (!validateFile) return false;
+        volume = 0;
+      }
       final initialVolume = _settings.sfxVolume;
       await player.play(
         source,
         volume: (volume ?? initialVolume).clamp(0.0, 1.0).toDouble(),
         ctx: _sfxContext,
       );
-      // Imported sounds can be validated silently even when effects are off.
-      // Do not leave a potentially long file running at zero volume.
-      if (volume == 0) {
+      // A file that started successfully is valid even when a pause or
+      // mute interrupts the preview. Never resume it on returning.
+      if (volume == 0 || interrupted()) {
         await player.stop();
-        return !_disposed;
-      }
-      if (cancelled()) {
-        await player.stop();
-        return false;
+        return validateFile && !_disposed;
       }
       if (volume == null && initialVolume != _settings.sfxVolume) {
         await player.setVolume(_settings.sfxVolume);

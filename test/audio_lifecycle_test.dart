@@ -114,6 +114,28 @@ void main() {
     },
   );
 
+  for (final pause in [true, false]) {
+    test(
+      'a valid import survives ${pause ? "backgrounding" : "muting"} during startup',
+      () async {
+        final player = players['sfx_0']!..loading = Completer<void>();
+        const path = 'assets/audio/place.wav';
+        final validating = audio.previewFile(path);
+        await player.started.future;
+        if (pause) {
+          await audio.pauseMusic();
+          await audio.resumeMusic();
+        } else {
+          await audio.applySettings(const AppSettings(sfxVolume: 0));
+        }
+        player.loading!.complete();
+        expect(await validating, isTrue);
+        expect(player.state, PlayerState.stopped);
+        expect(player.assets, [path]);
+      },
+    );
+  }
+
   test('silent validation stops the imported file immediately', () async {
     await audio.applySettings(const AppSettings(sfxEnabled: false));
     const path = 'assets/audio/place.wav';
