@@ -95,9 +95,10 @@ class BoardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final cell = size / 8;
     final previewCells = preview?.cells ?? const <Cell>{};
-    final clearRows = preview?.rowsToClear ?? const <int>{};
-    final clearCols = preview?.colsToClear ?? const <int>{};
     final valid = preview?.valid ?? false;
+    final linePreview = previewLinesEnabled && valid ? preview : null;
+    final clearRows = linePreview?.rowsToClear ?? const <int>{};
+    final clearCols = linePreview?.colsToClear ?? const <int>{};
     final emptyCellColor = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFF263238)
         : const Color(0xFFD5DDE4);
@@ -143,10 +144,7 @@ class BoardView extends StatelessWidget {
               ),
             ),
           // Preview whole lines that would clear, under the piece cells.
-          if (previewLinesEnabled &&
-              preview != null &&
-              valid &&
-              (clearRows.isNotEmpty || clearCols.isNotEmpty))
+          if (clearRows.isNotEmpty || clearCols.isNotEmpty)
             for (var r = 0; r < 8; r++)
               for (var c = 0; c < 8; c++)
                 if (clearRows.contains(r) || clearCols.contains(c))

@@ -86,10 +86,11 @@ void main() {
 
     final lineColor = _colorOf(tester, const ValueKey('preview-line-1-3'));
     final pieceColor = _colorOf(tester, const ValueKey('preview-piece-1-0'));
+    expect(pieceColor, const Color(0xFFFFF59D));
     expect(pieceColor.a, greaterThan(lineColor.a));
   });
 
-  testWidgets('disabled line preview keeps piece validity preview', (
+  testWidgets('disabled line preview keeps the ordinary valid piece color', (
     tester,
   ) async {
     final board = List.filled(64, -1);
@@ -108,6 +109,7 @@ void main() {
             board: board,
             size: 320,
             preview: preview,
+            previewColor: pieceColors[3],
             previewLinesEnabled: false,
           ),
         ),
@@ -118,7 +120,7 @@ void main() {
     expect(find.byKey(const ValueKey('preview-piece-1-0')), findsOneWidget);
     expect(
       _colorOf(tester, const ValueKey('preview-piece-1-0')),
-      const Color(0xFFFFF59D),
+      pieceColors[3],
     );
   });
 
