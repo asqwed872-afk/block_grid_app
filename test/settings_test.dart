@@ -382,48 +382,72 @@ void main() {
       expect(loaded, configured);
     });
 
-    test('media import validates audio headers and background images', () {
-      expect(
-        () => MediaImportService.prepareBackgroundBytes(
-          Uint8List.fromList([1, 2, 3]),
-        ),
-        throwsA(isA<MediaImportException>()),
+    test('cleanup only accepts filenames created by the importer in its own folders', () {
+      final docs = Directory('game-documents');
+      bool owned(String suffix) => MediaImportService.isImportedCopy(
+        File.fromUri(docs.absolute.uri.resolve(suffix)),
+        docs,
       );
-      expect(
-        MediaImportService.hasValidAudioHeader(
-          Uint8List.fromList([0xFF, 0xFB, 0, 0]),
-          'mp3',
-        ),
-        isTrue,
-      );
-      expect(
-        MediaImportService.hasValidAudioHeader(
-          Uint8List.fromList([1, 2, 3, 4]),
-          'wav',
-        ),
-        isFalse,
-      );
-      expect(
-        MediaImportService.hasValidAudioHeader(
-          Uint8List.fromList([0, 0, 0, 0]),
-          'ogg',
-        ),
-        isFalse,
-      );
-
-      final png = img.encodePng(img.Image(width: 32, height: 16));
-      final jpg = MediaImportService.prepareBackgroundBytes(png);
-      final decoded = img.decodeJpg(jpg);
-      expect(decoded, isNotNull);
-      expect(decoded!.width, 32);
-
-      final wide = img.encodePng(img.Image(width: 1700, height: 20));
-      final resized = img.decodeJpg(
-        MediaImportService.prepareBackgroundBytes(wide),
-      );
-      expect(resized, isNotNull);
-      expect(resized!.width, MediaImportService.maxBackgroundDimension);
+      expect(owned('custom_sounds/place_123.wav'), isTrue);
+      expect(owned('custom_sounds/lose_123.m4a'), isTrue);
+      expect(owned('backgrounds/background_123.jpg'), isTrue);
+      expect(owned('custom_sounds/original.wav'), isFalse);
+      expect(owned('backgrounds/holiday.jpg'), isFalse);
+      expect(owned('backgrounds/place_123.wav'), isFalse);
+      expect(owned('background_123.jpg'), isFalse);
+      expect(owned('../other/backgrounds/background_123.jpg'), isFalse);
+      expect(owned('other/backgrounds/background_123.jpg'), isFalse);
     });
+
+    test(
+      'media import validates audio headers and background images',
+      () async {
+        expect(
+          () => MediaImportService.prepareBackgroundBytes(
+            Uint8List.fromList([1, 2, 3]),
+          ),
+          throwsA(isA<MediaImportException>()),
+        );
+        expect(
+          MediaImportService.hasValidAudioHeader(
+            Uint8List.fromList([0xFF, 0xFB, 0, 0]),
+            'mp3',
+          ),
+          isTrue,
+        );
+        expect(
+          MediaImportService.hasValidAudioHeader(
+            Uint8List.fromList([1, 2, 3, 4]),
+            'wav',
+          ),
+          isFalse,
+        );
+        expect(
+          MediaImportService.hasValidAudioHeader(
+            Uint8List.fromList([0, 0, 0, 0]),
+            'ogg',
+          ),
+          isFalse,
+        );
+
+        final png = img.encodePng(img.Image(width: 32, height: 16));
+        final jpg = MediaImportService.prepareBackgroundBytes(png);
+        final decoded = img.decodeJpg(jpg);
+        expect(decoded, isNotNull);
+        expect(decoded!.width, 32);
+
+        final wide = img.encodePng(img.Image(width: 1700, height: 20));
+        final resized = img.decodeJpg(
+          await MediaImportService.prepareBackground(wide),
+        );
+        expect(resized, isNotNull);
+        expect(resized!.width, MediaImportService.maxBackgroundDimension);
+        await expectLater(
+          MediaImportService.prepareBackground(Uint8List(3)),
+          throwsA(isA<MediaImportException>()),
+        );
+      },
+    );
 
     test('appVersion stays synced with pubspec.yaml', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();

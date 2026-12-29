@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
@@ -108,9 +109,7 @@ class MediaImportService {
 
   Future<Directory> _ownedDirectory(String name) async {
     final docs = await getApplicationDocumentsDirectory();
-    final dir = Directory(
-      '${docs.path}${Platform.pathSeparator}$name',
-    );
+    final dir = Directory('${docs.path}${Platform.pathSeparator}$name');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -135,9 +134,7 @@ class MediaImportService {
     if (size == 0) {
       throw const MediaImportException(MediaImportError.invalidFile);
     }
-    final ext = (picked.extension ??
-            sourcePath.split('.').last)
-        .toLowerCase();
+    final ext = (picked.extension ?? sourcePath.split('.').last).toLowerCase();
     if (!audioExtensions.contains(ext)) {
       throw const MediaImportException(MediaImportError.unsupportedFormat);
     }
@@ -169,14 +166,12 @@ class MediaImportService {
     if (size > maxImageBytes) {
       throw const MediaImportException(MediaImportError.tooLarge);
     }
-    final ext = (picked.extension ??
-            sourcePath.split('.').last)
-        .toLowerCase();
+    final ext = (picked.extension ?? sourcePath.split('.').last).toLowerCase();
     if (!imageExtensions.contains(ext)) {
       throw const MediaImportException(MediaImportError.unsupportedFormat);
     }
     final bytes = await source.readAsBytes();
-    final jpg = prepareBackgroundBytes(bytes);
+    final jpg = await prepareBackground(bytes);
     final dir = await _ownedDirectory('backgrounds');
     final target = File(
       '${dir.path}${Platform.pathSeparator}'
@@ -186,20 +181,43 @@ class MediaImportService {
     return target.path;
   }
 
+  // Decoding and resizing phone photos must not block Flutter's UI isolate.
+  static Future<Uint8List> prepareBackground(Uint8List bytes) => compute(
+    prepareBackgroundBytes,
+    bytes,
+    debugLabel: 'Prepare game background',
+  );
+
+  @visibleForTesting
+  static bool isImportedCopy(File file, Directory docs) {
+    final segments = file.absolute.uri.pathSegments;
+    if (segments.length < 2 ||
+        file.absolute.parent.parent.path != docs.absolute.path) {
+      return false;
+    }
+    final folder = segments[segments.length - 2];
+    final name = segments.last;
+    return switch (folder) {
+      'backgrounds' => RegExp(r'^background_[0-9]+\.jpg$').hasMatch(name),
+      'custom_sounds' => RegExp(
+        r'^(place|clear|lose)_[0-9]+\.(mp3|wav|ogg|m4a)$',
+      ).hasMatch(name),
+      _ => false,
+    };
+  }
+
   Future<void> deleteOwnedCopy(String path) async {
     if (path.isEmpty) return;
     try {
       final docs = await getApplicationDocumentsDirectory();
-      final root = docs.path
-          .replaceAll('\\', '/')
-          .replaceAll(RegExp(r'/+$'), '');
-      final normalized = File(path).absolute.path.replaceAll('\\', '/');
-      if (normalized.split('/').contains('..')) return;
-      if (!normalized.toLowerCase().startsWith('${root.toLowerCase()}/')) {
+      final file = File(path);
+      if (!isImportedCopy(file, docs)) return;
+      if (await FileSystemEntity.type(file.parent.path, followLinks: false) !=
+          FileSystemEntityType.directory) {
         return;
       }
-      final file = File(path);
-      if (await file.exists()) {
+      if (await FileSystemEntity.type(path, followLinks: false) ==
+          FileSystemEntityType.file) {
         await file.delete();
       }
     } catch (_) {
