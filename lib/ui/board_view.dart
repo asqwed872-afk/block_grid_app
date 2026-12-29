@@ -116,34 +116,32 @@ class BoardView extends StatelessWidget {
                 height: cell,
                 child: _boardCell(r, c, cell, emptyCellColor),
               ),
-          // Clear flash: cleared lines were already emptied by the
-          // controller, so a fading overlay marks where they were.
+          // One short animation for all lines, including intersections.
           if (animationsEnabled &&
               (clearedRows.isNotEmpty || clearedCols.isNotEmpty))
-            for (var r = 0; r < 8; r++)
-              for (var c = 0; c < 8; c++)
-                if (clearedRows.contains(r) || clearedCols.contains(c))
-                  Positioned(
-                    left: c * cell,
-                    top: r * cell,
-                    width: cell,
-                    height: cell,
-                    child: TweenAnimationBuilder<double>(
-                      key: ValueKey('clear-$placementSeq-$r-$c'),
-                      tween: Tween(begin: 1, end: 0),
-                      duration: const Duration(milliseconds: 220),
-                      builder: (context, t, _) => Padding(
-                        padding: const EdgeInsets.all(1.5),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF59D)
-                                .withValues(alpha: t * 0.85),
-                            borderRadius: BorderRadius.circular(cell * 0.18),
-                          ),
-                        ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey('clear-$placementSeq'),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 280),
+                  builder: (context, t, _) {
+                    if (t >= 1 || preview != null) {
+                      return const SizedBox.shrink();
+                    }
+                    return CustomPaint(
+                      key: const ValueKey('line-flash'),
+                      painter: _ClearPainter(
+                        t,
+                        clearedRows,
+                        clearedCols,
+                        placedCells,
                       ),
-                    ),
-                  ),
+                    );
+                  },
+                ),
+              ),
+            ),
           // Preview whole lines that would clear, under the piece cells.
           if (previewLinesEnabled &&
               preview != null &&
@@ -239,4 +237,58 @@ class BoardView extends StatelessWidget {
       child: box,
     );
   }
+}
+
+class _ClearPainter extends CustomPainter {
+  const _ClearPainter(this.progress, this.rows, this.cols, this.placed);
+
+  final double progress;
+  final Set<int> rows;
+  final Set<int> cols;
+  final Set<Cell> placed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / 8;
+    if (cell <= 3) return;
+    final brush = Paint();
+    for (var r = 0; r < 8; r++) {
+      for (var c = 0; c < 8; c++) {
+        if (!rows.contains(r) && !cols.contains(c)) continue;
+        // Start at the nearest newly placed cell and fade toward the edges.
+        var distance = 7;
+        for (final (pr, pc) in placed) {
+          final steps = (r - pr).abs() + (c - pc).abs();
+          if (steps < distance) distance = steps;
+        }
+        const delayPerCell = 0.045;
+        const fadeDuration = 1 - 7 * delayPerCell;
+        final phase = ((progress - distance * delayPerCell) / fadeDuration)
+            .clamp(0.0, 1.0);
+        if (phase == 1) continue;
+        final extent = (cell - 3) * (1 - phase * phase);
+        final center = Offset((c + 0.5) * cell, (r + 0.5) * cell);
+        final rect = Rect.fromCenter(
+          center: center,
+          width: extent,
+          height: extent,
+        );
+        final light = rows.contains(r) && cols.contains(c)
+            ? Colors.white
+            : const Color(0xFFFFE58A);
+        brush.color = light.withValues(alpha: 0.95 * (1 - phase));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, Radius.circular(extent * 0.2)),
+          brush,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ClearPainter oldDelegate) =>
+      progress != oldDelegate.progress ||
+      rows != oldDelegate.rows ||
+      cols != oldDelegate.cols ||
+      placed != oldDelegate.placed;
 }

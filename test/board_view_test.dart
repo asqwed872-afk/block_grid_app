@@ -146,8 +146,51 @@ void main() {
       find.byWidgetPredicate((w) => w is TweenAnimationBuilder),
       findsNothing,
     );
-    expect(find.byKey(const ValueKey('clear-0-1-4')), findsNothing);
+    expect(find.byKey(const ValueKey('line-flash')), findsNothing);
   });
+
+  testWidgets(
+    'a double clear uses a single brief animation and yields to a new drag',
+    (tester) async {
+      Widget frame({PlacementPreview? preview, int move = 1}) => MaterialApp(
+        home: Scaffold(
+          body: BoardView(
+            board: List.filled(64, -1),
+            size: 320,
+            preview: preview,
+            placementSeq: move,
+            clearedRows: const {3},
+            clearedCols: const {4},
+            placedCells: const {(3, 4)},
+          ),
+        ),
+      );
+      final flash = find.byKey(const ValueKey('line-flash'));
+      await tester.pumpWidget(frame());
+      expect(flash, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(flash, findsOneWidget);
+      await tester.pumpWidget(
+        frame(
+          preview: const PlacementPreview(
+            valid: true,
+            anchorRow: 3,
+            anchorCol: 4,
+            cells: {(3, 4)},
+          ),
+        ),
+      );
+      expect(flash, findsNothing);
+      expect(find.byKey(const ValueKey('preview-piece-3-4')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpWidget(frame());
+      expect(flash, findsNothing);
+      await tester.pumpWidget(frame(move: 2));
+      expect(flash, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(flash, findsNothing);
+    },
+  );
 
   testWidgets('invalid preview shows no line highlight', (tester) async {
     final board = List.filled(64, -1);
