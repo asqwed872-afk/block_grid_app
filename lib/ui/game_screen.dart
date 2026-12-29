@@ -547,6 +547,151 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Widget _header(BuildContext context, bool compact) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final scores = Row(
+      children: [
+        _scoreColumn(l10n.score, _c.score, scheme.onSurface),
+        // Reserve space so feedback never covers the board or moves the buttons.
+        SizedBox(
+          width: compact ? 76 : 96,
+          height: 46,
+          child: FittedBox(fit: BoxFit.scaleDown, child: _moveFeedback(l10n)),
+        ),
+        _scoreColumn(l10n.best, _c.best, AppVisuals.bestScoreColor(context)),
+      ],
+    );
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Row(
+          children: [
+            if (widget.onMenu != null)
+              IconButton.filledTonal(
+                onPressed: _returnToMenu,
+                tooltip: l10n.backToMenu,
+                icon: const Icon(Icons.home_outlined),
+              ),
+            Expanded(child: scores),
+            IconButton.outlined(
+              onPressed: _confirmRestart,
+              tooltip: l10n.restart,
+              icon: const Icon(Icons.replay_rounded),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.sizeOf(context).height < 540 ? 4 : 10,
+        16,
+        4,
+      ),
+      child: Column(
+        children: [
+          scores,
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              if (widget.onMenu != null) ...[
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: _returnToMenu,
+                    icon: const Icon(Icons.home_outlined, size: 18),
+                    label: _actionLabel(l10n.backToMenu),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _confirmRestart,
+                  icon: const Icon(Icons.replay_rounded, size: 18),
+                  label: _actionLabel(l10n.restart),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _playArea(
+    BuildContext context,
+    BoxConstraints constraints,
+    TrayPiece? dragged,
+  ) {
+    final moved = _c.placementSeq != _entryPlacement;
+    _trayHeight = (constraints.maxHeight - constraints.maxWidth + 8).clamp(
+      96.0,
+      132.0,
+    );
+    // The centered board leaves (height - size) / 2
+    // below it to the tray center. Reserve the minimum
+    // lift, cancellation margin and half a cell there.
+    final maxBoard =
+        (constraints.maxHeight - 2 * (_minLift + _cancelMargin)) *
+        GameConfig.boardSize /
+        (GameConfig.boardSize + 1);
+    final size = max(
+      0.0,
+      min(
+        min(maxBoard, constraints.maxWidth - 16),
+        constraints.maxHeight - _trayHeight - 8,
+      ),
+    );
+    _cellSize = size / GameConfig.boardSize;
+    _ghostLift = GameScreen.dragLift(
+      (constraints.maxHeight - size) / 2,
+      _cellSize,
+    );
+    final slotWidth = constraints.maxWidth / 3;
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: RepaintBoundary(
+              child: BoardView(
+                key: _boardKey,
+                board: _c.board,
+                size: size,
+                preview: _preview,
+                previewColor: dragged == null
+                    ? null
+                    : BoardPalette.of(context).piece(dragged.colorIndex),
+                placedCells: moved ? _c.lastPlacedCells : const {},
+                clearedRows: moved ? _c.lastClearedRows : const {},
+                clearedCols: moved ? _c.lastClearedCols : const {},
+                placementSeq: _c.placementSeq,
+                animationsEnabled: _animationsEnabled,
+                previewLinesEnabled: widget.settings.previewLinesEnabled,
+              ),
+            ),
+          ),
+        ),
+        SizedBox(
+          height: _trayHeight,
+          child: Row(
+            children: [
+              for (var slot = 0; slot < 3; slot++)
+                Expanded(child: Center(child: _traySlot(slot, slotWidth))),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _content() {
     return AnimatedBuilder(
       animation: Listenable.merge([_c, widget.settings]),
@@ -559,168 +704,28 @@ class _GameScreenState extends State<GameScreen>
             onMenu: widget.onMenu == null ? null : _returnToMenu,
           );
         }
-        final l10n = AppLocalizations.of(context);
-        final scheme = Theme.of(context).colorScheme;
         final dragged = _dragSlot == null ? null : _c.tray[_dragSlot!];
-        final moved = _c.placementSeq != _entryPlacement;
         return Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(
             child: Stack(
               key: _stackKey,
               children: [
-                Column(
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        MediaQuery.sizeOf(context).height < 540 ? 4 : 10,
-                        16,
-                        4,
+                LayoutBuilder(
+                  builder: (context, bounds) => Column(
+                    children: [
+                      _header(
+                        context,
+                        bounds.maxHeight < 390 || bounds.maxWidth < 280,
                       ),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              _scoreColumn(
-                                l10n.score,
-                                _c.score,
-                                scheme.onSurface,
-                              ),
-                              // Reserve space so feedback never covers the board or moves the buttons.
-                              SizedBox(
-                                width: 96,
-                                height: 46,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: _moveFeedback(l10n),
-                                ),
-                              ),
-                              _scoreColumn(
-                                l10n.best,
-                                _c.best,
-                                AppVisuals.bestScoreColor(context),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              if (widget.onMenu != null) ...[
-                                Expanded(
-                                  child: FilledButton.tonalIcon(
-                                    onPressed: _returnToMenu,
-                                    icon: const Icon(
-                                      Icons.home_outlined,
-                                      size: 18,
-                                    ),
-                                    label: _actionLabel(l10n.backToMenu),
-                                    style: FilledButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                              ],
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _confirmRestart,
-                                  icon: const Icon(
-                                    Icons.replay_rounded,
-                                    size: 18,
-                                  ),
-                                  label: _actionLabel(l10n.restart),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) =>
+                              _playArea(context, constraints, dragged),
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          _trayHeight =
-                              (constraints.maxHeight - constraints.maxWidth + 8)
-                                  .clamp(96.0, 132.0);
-                          // The centered board leaves (height - size) / 2
-                          // below it to the tray center. Reserve the minimum
-                          // lift, cancellation margin and half a cell there.
-                          final maxBoard =
-                              (constraints.maxHeight -
-                                  2 * (_minLift + _cancelMargin)) *
-                              GameConfig.boardSize /
-                              (GameConfig.boardSize + 1);
-                          final size = max(
-                            0.0,
-                            min(
-                              min(maxBoard, constraints.maxWidth - 16),
-                              constraints.maxHeight - _trayHeight - 8,
-                            ),
-                          );
-                          _cellSize = size / GameConfig.boardSize;
-                          _ghostLift = GameScreen.dragLift(
-                            (constraints.maxHeight - size) / 2,
-                            _cellSize,
-                          );
-                          final slotWidth = constraints.maxWidth / 3;
-                          return Column(
-                            children: [
-                              Expanded(
-                                child: Center(
-                                  child: RepaintBoundary(
-                                    child: BoardView(
-                                      key: _boardKey,
-                                      board: _c.board,
-                                      size: size,
-                                      preview: _preview,
-                                      previewColor: dragged == null
-                                          ? null
-                                          : BoardPalette.of(context)
-                                                .piece(dragged.colorIndex),
-                                      placedCells: moved
-                                          ? _c.lastPlacedCells
-                                          : const {},
-                                      clearedRows: moved
-                                          ? _c.lastClearedRows
-                                          : const {},
-                                      clearedCols: moved
-                                          ? _c.lastClearedCols
-                                          : const {},
-                                      placementSeq: _c.placementSeq,
-                                      animationsEnabled: _animationsEnabled,
-                                      previewLinesEnabled:
-                                          widget.settings.previewLinesEnabled,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                height: _trayHeight,
-                                child: Row(
-                                  children: [
-                                    for (var slot = 0; slot < 3; slot++)
-                                      Expanded(
-                                        child: Center(
-                                          child: _traySlot(slot, slotWidth),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (dragged != null)
                   ValueListenableBuilder<Offset>(

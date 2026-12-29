@@ -62,7 +62,12 @@ List<_Move> _legalMoves(GameController game) {
 
 void main() {
   const uiRuns = int.fromEnvironment('UI_RUNS_PER_SIZE', defaultValue: 1);
-  for (final size in const [Size(320, 480), Size(360, 744), Size(800, 1024)]) {
+  for (final size in const [
+    Size(360, 320),
+    Size(320, 480),
+    Size(360, 744),
+    Size(800, 1024),
+  ]) {
     testWidgets(
       'play from menu to summary using only pointer gestures on $size',
       (tester) async {
@@ -93,6 +98,11 @@ void main() {
         for (var run = 0; run < uiRuns; run++) {
           await tester.tap(find.text('Играть'));
           await tester.pumpAndSettle();
+          if (size.height == 320) {
+            expect(find.byTooltip('В меню').hitTestable(), findsOneWidget);
+            expect(find.byTooltip('Заново').hitTestable(), findsOneWidget);
+            expect(tester.getSize(board).width, greaterThanOrEqualTo(150));
+          }
           var choices = _legalMoves(game);
           expect(choices, isNotEmpty);
           while (choices.isNotEmpty) {
