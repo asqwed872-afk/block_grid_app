@@ -868,7 +868,10 @@ class _GameScreenState extends State<GameScreen>
         behavior: HitTestBehavior.opaque,
         onPointerDown: (event) {
           final state = WidgetsBinding.instance.lifecycleState;
+          // A new deal can precede its first frame. Only grab the piece
+          // that this hit target actually displayed.
           if (event.buttons != kPrimaryButton ||
+              !identical(piece, _c.tray[slot]) ||
               !_routeActive ||
               _confirmingRestart ||
               (state != null && state != AppLifecycleState.resumed)) {

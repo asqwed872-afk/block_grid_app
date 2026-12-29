@@ -499,6 +499,49 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a touch on the old tray cannot place an unseen replacement', (
+    tester,
+  ) async {
+    final game = GameController(rng: Random(1));
+    await game.newGame();
+    game.tray = [TrayPiece(PieceCatalog.byId('E01'), 0), null, null];
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(controller: game, settings: AppSettingsController()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final slot = tester.getCenter(find.byType(PieceCells));
+    final board = tester.getRect(find.byType(BoardView));
+    final cell = board.width / 8;
+    final lift = dragLift(tester);
+    final first = await tester.startGesture(slot);
+    await first.moveTo(board.topLeft + Offset(cell / 2, cell + lift));
+    await first.up();
+    expect(game.piecesPlaced, 1);
+    final next = game.tray.first!;
+    final target =
+        board.topLeft +
+        Offset(
+          (2 + next.def.width / 2) * cell,
+          (2 + next.def.height) * cell + lift,
+        );
+    // Both touches reach the same hit target before a new frame is drawn.
+    final stale = await tester.startGesture(slot);
+    await tester.pump();
+    await stale.moveTo(target);
+    await stale.up();
+    await tester.pumpAndSettle();
+    expect(game.piecesPlaced, 1);
+    expect(game.tray.first, same(next));
+    final fresh = await tester.startGesture(slot);
+    await fresh.moveTo(target);
+    await fresh.up();
+    await tester.pumpAndSettle();
+    expect(game.piecesPlaced, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final secondSlot in [0, 1]) {
     testWidgets('a second finger on slot $secondSlot cannot take over a drag', (
       tester,
