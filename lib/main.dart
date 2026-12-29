@@ -99,6 +99,7 @@ class _GameStartupState extends State<GameStartup> {
             builder: (context) {
               final l10n = AppLocalizations.of(context);
               return Scaffold(
+                backgroundColor: Theme.of(context).colorScheme.surface,
                 body: SafeArea(
                   child: Center(
                     child: SingleChildScrollView(
@@ -311,23 +312,32 @@ class _AppRootState extends State<AppRoot> {
     return AnimatedBuilder(
       animation: Listenable.merge([widget.controller, widget.settings]),
       builder: (context, _) {
-        final warning =
-            widget.controller.saveFailed || widget.controller.bestSaveFailed;
+        final l10n = AppLocalizations.of(context);
+        final warning = widget.controller.saveFailed
+            ? l10n.saveFailed
+            : widget.controller.bestSaveFailed
+            ? l10n.bestSaveFailed
+            : widget.settings.saveFailed
+            ? l10n.settingsSaveFailed
+            : null;
         return Column(
           children: [
             Expanded(
               child: MediaQuery.removePadding(
                 context: context,
-                removeBottom: warning,
+                removeBottom: warning != null,
                 child: _currentScreen(context),
               ),
             ),
-            if (warning)
+            if (warning != null)
               SaveWarning(
-                message: widget.controller.saveFailed
-                    ? AppLocalizations.of(context).saveFailed
-                    : AppLocalizations.of(context).bestSaveFailed,
-                onRetry: widget.controller.retrySave,
+                message: warning,
+                onRetry: () {
+                  unawaited(widget.controller.retrySave());
+                  if (widget.settings.saveFailed) {
+                    unawaited(widget.settings.persist());
+                  }
+                },
               ),
           ],
         );

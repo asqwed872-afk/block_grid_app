@@ -607,6 +607,40 @@ void main() {
     expect(store.saves, 2);
   });
 
+  testWidgets('a late settings failure remains actionable from the menu', (
+    tester,
+  ) async {
+    final store = FakeSettingsStore();
+    final settings = AppSettingsController(
+      store: store,
+      initial: const AppSettings(localeCode: 'ru'),
+    );
+    final game = GameController();
+    await game.newGame();
+    game.score = 85;
+    await tester.pumpWidget(BlockGridApp(controller: game, settings: settings));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+    final pending = Completer<void>();
+    store.blockedSave = pending;
+    await tester.tap(find.text('Вибрация'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Продолжить'), findsOneWidget);
+    pending.completeError(StateError('Out of space'));
+    await tester.pumpAndSettle();
+    expect(find.text('Не удалось сохранить настройки.'), findsOneWidget);
+    store.blockedSave = null;
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Повторить'), findsNothing);
+    expect(store.stored.hapticsEnabled, isFalse);
+    expect(game.score, 85);
+    expect(game.canContinue, isTrue);
+  });
+
   testWidgets('a failed settings save keeps changes and offers retry', (
     tester,
   ) async {

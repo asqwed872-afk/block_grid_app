@@ -170,13 +170,23 @@ void main() {
             app: BlockGridApp(
               controller: game,
               settings: AppSettingsController(
-                initial: const AppSettings(localeCode: 'ru'),
+                initial: const AppSettings(
+                  localeCode: 'ru',
+                  themeCode: 'light',
+                ),
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
         expect(find.text('Играть'), findsNothing);
+        final scaffold = find.byType(Scaffold);
+        final colors = Theme.of(tester.element(scaffold)).colorScheme;
+        expect(colors.brightness, Brightness.light);
+        expect(
+          tester.widget<Scaffold>(scaffold).backgroundColor,
+          colors.surface,
+        );
         expect(find.text('Повторить'), findsOneWidget);
         expect(store.stored, same(oldGame));
         await tester.tap(find.text('Повторить'));
