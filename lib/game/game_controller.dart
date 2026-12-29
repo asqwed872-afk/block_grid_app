@@ -198,25 +198,20 @@ class GameController extends ChangeNotifier {
   }
 
   Future<bool> loadSavedGame() async {
-    await _pendingWrite;
+    final pending = _pendingWrite;
+    await pending;
+    if (_disposed || pending != _pendingWrite) return false;
     // Let startup distinguish a temporarily unavailable store from an empty one.
     final snapshot = await gameStore?.load();
-    if (snapshot == null) return false;
+    // A move or restart made during the read owns the newer position.
+    if (_disposed || pending != _pendingWrite || snapshot == null) return false;
     try {
       _restoreSnapshot(snapshot);
       _checkGameOver();
-      if (gameOver) {
-        await _writeSnapshot(null);
-        hasActiveRun = false;
-        hasSavedGame = false;
-        return false;
-      }
     } catch (_) {
-      await _writeSnapshot(null);
-      hasActiveRun = false;
-      hasSavedGame = false;
-      return false;
+      return _discardSavedRun();
     }
+    if (gameOver) return _discardSavedRun();
     hasActiveRun = true;
     hasSavedGame = true;
     saveFailed = false;
@@ -228,6 +223,13 @@ class GameController extends ChangeNotifier {
     }
     notifyListeners();
     return true;
+  }
+
+  Future<bool> _discardSavedRun() async {
+    hasActiveRun = false;
+    hasSavedGame = false;
+    await _writeSnapshot(null);
+    return false;
   }
 
   Future<void> saveCurrentGame() async {
@@ -307,8 +309,11 @@ class GameController extends ChangeNotifier {
   Future<void> newGame() => restart();
 
   Future<void> loadBest() async {
-    await _pendingBestWrite;
+    final pending = _pendingBestWrite;
+    await pending;
+    if (_disposed || pending != _pendingBestWrite) return;
     final loaded = await store?.load() ?? 0;
+    if (_disposed || pending != _pendingBestWrite) return;
     if (loaded > best) best = loaded;
     notifyListeners();
   }

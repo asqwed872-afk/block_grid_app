@@ -77,13 +77,18 @@ class _DelayedImport extends MediaImportService {
 
 class FakeSettingsStore implements SettingsStore {
   AppSettings stored;
+  Completer<void>? blockedRead;
   bool failSave = false;
   Completer<void>? blockedSave;
   int saves = 0;
   FakeSettingsStore([this.stored = const AppSettings()]);
 
   @override
-  Future<AppSettings> load() async => stored;
+  Future<AppSettings> load() async {
+    final previous = stored;
+    if (blockedRead != null) await blockedRead!.future;
+    return previous;
+  }
 
   @override
   Future<void> save(AppSettings settings) async {
@@ -703,6 +708,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget(app), isNot(same(original)));
     expect(find.text('Играть'), findsOneWidget);
+  });
+
+  test('a delayed read cannot undo a newer setting', () async {
+    final store = FakeSettingsStore()..blockedRead = Completer<void>();
+    final settings = AppSettingsController(store: store);
+    final loading = settings.load();
+    await Future<void>.delayed(Duration.zero);
+    await settings.setLocaleCode('fr');
+    store.blockedRead!.complete();
+    await loading;
+    expect(store.stored.localeCode, 'fr');
+    expect(settings.localeCode, 'fr');
   });
 
   test('a slow slider save cannot overwrite a later setting', () async {

@@ -14,10 +14,16 @@ class FakeStore implements BestScoreStore {
   int value;
   bool failSave = false;
   int attempts = 0;
+  Completer<void>? blockedRead;
   Completer<void>? blockedSave;
   FakeStore(this.value);
   @override
-  Future<int> load() async => value;
+  Future<int> load() async {
+    final old = value;
+    if (blockedRead != null) await blockedRead!.future;
+    return old;
+  }
+
   @override
   Future<void> save(int v) async {
     attempts++;
@@ -418,6 +424,18 @@ void main() {
       expect(store.value, 0);
       expect(game.best, 0);
       expect(game.bestSaveFailed, isFalse);
+    });
+
+    test('a delayed read cannot undo a later reset', () async {
+      final store = FakeStore(91)..blockedRead = Completer<void>();
+      final game = GameController(store: store)..best = 91;
+      final loading = game.loadBest();
+      await Future<void>.delayed(Duration.zero);
+      expect(await game.resetBest(), isTrue);
+      store.blockedRead!.complete();
+      await loading;
+      expect(store.value, 0);
+      expect(game.best, 0);
     });
 
     test('a delayed write cannot undo a later reset', () async {

@@ -66,13 +66,17 @@ class AppSettingsController extends ChangeNotifier {
   Future<void> load() async {
     final store = this.store;
     if (store == null) return;
+    final revision = _revision;
+    await _pendingSave;
+    if (_disposed || revision != _revision) return;
     final loaded = await store.load();
     final sanitized = await _withoutMissingFiles(loaded);
+    if (_disposed || revision != _revision) return;
     _settings = sanitized;
     if (sanitized != loaded) {
       await persist();
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<String> _existingPath(String path) async {

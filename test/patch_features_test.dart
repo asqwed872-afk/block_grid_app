@@ -35,9 +35,10 @@ class FakeGameSnapshotStore implements GameSnapshotStore {
   @override
   Future<GameSnapshot?> load() async {
     reads++;
+    final position = stored;
     if (blockedRead != null) await blockedRead!.future;
     if (failReads) throw Exception('Storage unavailable');
-    return stored;
+    return position;
   }
 
   @override
@@ -303,6 +304,23 @@ void main() {
         positions.stored!.toJson()..remove('beatBest'),
       );
       expect((await resume(12, 12)).isNewRecord, isFalse);
+    });
+
+    test('a delayed read cannot undo a fresh move', () async {
+      final store = FakeGameSnapshotStore()..blockedRead = Completer<void>();
+      final game = GameController(gameStore: store);
+      await game.newGame();
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 1);
+      await game.saveCurrentGame();
+      final loading = game.loadSavedGame();
+      await Future<void>.delayed(Duration.zero);
+      expect(store.reads, 1);
+      expect(game.place(0, 0, 1), isTrue);
+      store.blockedRead!.complete();
+      expect(await loading, isFalse);
+      expect(game.piecesPlaced, 1);
+      expect(game.board[1], 1);
+      expect(game.tray.first, isNull);
     });
 
     test('a valid move alone persists the latest playable position', () async {
