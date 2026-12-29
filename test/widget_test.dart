@@ -718,20 +718,14 @@ void main() {
     final trayPieces = find.byType(PieceCells);
     expect(trayPieces, findsWidgets);
     // Start the pan on a filled cell of the first tray piece.
-    final filledCell = find
-        .descendant(
-          of: trayPieces.first,
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is Container &&
-                w.decoration is BoxDecoration &&
-                (w.decoration as BoxDecoration).color != Colors.transparent,
-          ),
-        )
-        .first;
+    final piece = tester.widget<PieceCells>(trayPieces.first);
+    final (row, col) = piece.def.cells.first;
+    final filledCell =
+        tester.getTopLeft(trayPieces.first) +
+        Offset((col + 0.5) * piece.cellSize, (row + 0.5) * piece.cellSize);
     // Tiny pan: not a valid placement (ghost stays near tray), so the
     // piece must animate back and remain in the tray.
-    await tester.dragFrom(tester.getCenter(filledCell), const Offset(0, -30));
+    await tester.dragFrom(filledCell, const Offset(0, -30));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(c.tray.whereType<Object>().length, 3);

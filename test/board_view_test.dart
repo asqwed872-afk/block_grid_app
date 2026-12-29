@@ -1,4 +1,5 @@
 import 'package:block_grid_app/game/game_controller.dart';
+import 'package:block_grid_app/game/piece_catalog.dart';
 import 'package:block_grid_app/ui/board_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,43 @@ Color _colorOf(WidgetTester tester, Key key) {
 }
 
 void main() {
+  testWidgets('tray artwork draws only the occupied cells of every shape', (
+    tester,
+  ) async {
+    for (final def in [
+      ...PieceCatalog.easy,
+      ...PieceCatalog.medium,
+      ...PieceCatalog.hard,
+    ]) {
+      await tester.pumpWidget(
+        Theme(
+          data: ThemeData.dark(),
+          child: Center(
+            child: PieceCells(def: def, cellSize: 20, colorIndex: 2),
+          ),
+        ),
+      );
+      final piece = find.byType(PieceCells);
+      expect(tester.getSize(piece), Size(def.width * 20, def.height * 20));
+      final pattern = paints;
+      for (final (row, col) in def.cells) {
+        pattern.rrect(
+          rrect: RRect.fromRectAndRadius(
+            Rect.fromLTWH(col * 20 + 1.5, row * 20 + 1.5, 17, 17),
+            Radius.circular(20 * 0.18),
+          ),
+          color: pieceColors[2],
+        );
+      }
+      expect(piece, pattern, reason: def.id);
+      expect(
+        piece,
+        paintsExactlyCountTimes(#drawRRect, def.cellCount),
+        reason: def.id,
+      );
+    }
+  });
+
   test('all six block colors contrast with empty cells in both palettes', () {
     for (final palette in [BoardPalette.light, BoardPalette.dark]) {
       expect(palette.pieces.toSet(), hasLength(6));

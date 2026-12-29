@@ -53,29 +53,43 @@ class PieceCells extends StatelessWidget {
     final color = BoardPalette.of(context).piece(colorIndex);
     return Opacity(
       opacity: opacity,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var r = 0; r < def.height; r++)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var c = 0; c < def.width; c++)
-                  Container(
-                    width: cellSize - 3,
-                    height: cellSize - 3,
-                    margin: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(
-                      color: def.hasCell(r, c) ? color : Colors.transparent,
-                      borderRadius: BorderRadius.circular(cellSize * 0.18),
-                    ),
-                  ),
-              ],
-            ),
-        ],
+      child: CustomPaint(
+        size: Size(def.width * cellSize, def.height * cellSize),
+        painter: _PiecePainter(def, cellSize, color),
       ),
     );
   }
+}
+
+// A moving piece needs one layout box, even for shapes with holes.
+class _PiecePainter extends CustomPainter {
+  const _PiecePainter(this.def, this.cell, this.color);
+
+  final PieceDef def;
+  final double cell;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (cell <= 3) return;
+    final paint = Paint()..color = color;
+    final radius = Radius.circular(cell * 0.18);
+    for (final (row, col) in def.cells) {
+      final rect = Rect.fromLTWH(
+        col * cell + 1.5,
+        row * cell + 1.5,
+        cell - 3,
+        cell - 3,
+      );
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PiecePainter oldDelegate) =>
+      def != oldDelegate.def ||
+      cell != oldDelegate.cell ||
+      color != oldDelegate.color;
 }
 
 /// The 8x8 board with drag preview highlighting.
