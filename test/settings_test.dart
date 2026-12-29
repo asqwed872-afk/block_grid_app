@@ -421,6 +421,38 @@ void main() {
     });
 
     test(
+      'background copies keep portrait orientation without camera metadata',
+      () {
+        for (final width in [64, 1920]) {
+          final source = img.Image(width: width, height: width ~/ 2);
+          source.exif.imageIfd
+            ..orientation = 6
+            ..model = 'Test camera';
+          final original = img.encodeJpg(source);
+          expect(img.decodeJpg(original)!.exif.imageIfd.model, 'Test camera');
+          final result = img.decodeJpg(
+            MediaImportService.prepareBackgroundBytes(original),
+          )!;
+          expect(
+            result.height,
+            min(width, MediaImportService.maxBackgroundDimension),
+          );
+          expect(result.width, result.height ~/ 2);
+          expect(result.exif.isEmpty, isTrue);
+        }
+      },
+    );
+
+    test('an extreme panorama retains at least one pixel on each axis', () {
+      final image = img.encodePng(img.Image(width: 5000, height: 1));
+      final result = img.decodeJpg(
+        MediaImportService.prepareBackgroundBytes(image),
+      )!;
+      expect(result.width, MediaImportService.maxBackgroundDimension);
+      expect(result.height, 1);
+    });
+
+    test(
       'media import validates audio headers and background images',
       () async {
         expect(

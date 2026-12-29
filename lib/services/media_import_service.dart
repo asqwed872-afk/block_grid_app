@@ -81,26 +81,29 @@ class MediaImportService {
     if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
       throw const MediaImportException(MediaImportError.invalidFile);
     }
-    img.Image output = decoded;
-    final maxSide = decoded.width > decoded.height
-        ? decoded.width
-        : decoded.height;
-    if (maxSide > maxBackgroundDimension) {
-      if (decoded.width >= decoded.height) {
-        output = img.copyResize(
-          decoded,
-          width: maxBackgroundDimension,
-          interpolation: img.Interpolation.average,
-        );
-      } else {
-        output = img.copyResize(
-          decoded,
-          height: maxBackgroundDimension,
-          interpolation: img.Interpolation.average,
-        );
-      }
-    }
     try {
+      var output = decoded;
+      final orientation = decoded.exif.imageIfd.orientation ?? 1;
+      final rotated = orientation >= 5 && orientation <= 8;
+      final width = rotated ? decoded.height : decoded.width;
+      final height = rotated ? decoded.width : decoded.height;
+      final longest = width > height ? width : height;
+      if (longest > maxBackgroundDimension) {
+        int scaled(int side) => (side * maxBackgroundDimension / longest)
+            .round()
+            .clamp(1, maxBackgroundDimension);
+        // copyResize applies any outstanding EXIF rotation itself.
+        output = img.copyResize(
+          decoded,
+          width: scaled(width),
+          height: scaled(height),
+          interpolation: img.Interpolation.average,
+        );
+      } else if (orientation != 1) {
+        output = img.bakeOrientation(decoded);
+      }
+      // The game needs only the picture, not location or camera metadata.
+      output.exif = img.ExifData();
       return img.encodeJpg(output, quality: 82);
     } catch (_) {
       throw const MediaImportException(MediaImportError.invalidFile);
