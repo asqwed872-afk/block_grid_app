@@ -25,6 +25,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_locale_helper.dart';
 
+class _DelayedImport extends MediaImportService {
+  final selection = Completer<String?>();
+  final deleted = <String>[];
+  int picks = 0;
+
+  @override
+  Future<String?> pickAndImportBackground() {
+    picks++;
+    return selection.future;
+  }
+
+  @override
+  Future<String?> pickAndImportSound(String actionKey) {
+    picks++;
+    return selection.future;
+  }
+
+  @override
+  Future<void> deleteOwnedCopy(String path) async => deleted.add(path);
+}
+
 class FakeSettingsStore implements SettingsStore {
   AppSettings stored;
   bool failSave = false;
@@ -665,6 +686,85 @@ void main() {
       expect(deleted, [sound]);
       expect(settings.customPlaceSoundPath, isEmpty);
       expect(reset, findsNothing);
+    },
+  );
+
+  testWidgets('late import after leaving settings discards only the new copy', (
+    tester,
+  ) async {
+    final service = _DelayedImport();
+    final settings = AppSettingsController(
+      initial: const AppSettings(themeCode: 'light'),
+    );
+    await tester.pumpWidget(
+      localizedApp(
+        home: SettingsScreen(
+          game: GameController(),
+          settings: settings,
+          media: service,
+        ),
+      ),
+    );
+    final choose = find.text('Выбрать фон');
+    await tester.scrollUntilVisible(
+      choose,
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(choose);
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(choose);
+    expect(service.picks, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    service.selection.complete('background_123.jpg');
+    await tester.pump();
+    expect(service.deleted, ['background_123.jpg']);
+    expect(settings.themeCode, 'light');
+    expect(settings.customBackgroundPath, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'sound import validates silently while muted and keeps its copy',
+    (tester) async {
+      final service = _DelayedImport();
+      final audio = FakeGameAudio();
+      final settings = AppSettingsController(
+        initial: const AppSettings(sfxEnabled: false),
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          home: SettingsScreen(
+            game: GameController(),
+            settings: settings,
+            media: service,
+            audio: audio,
+          ),
+        ),
+      );
+      final section = find.text('Свои звуки');
+      await tester.scrollUntilVisible(
+        section,
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(section);
+      await tester.pumpAndSettle();
+      final choose = find.byIcon(Icons.folder_open).first;
+      await tester.ensureVisible(choose);
+      await tester.pumpAndSettle();
+      await tester.tap(choose);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      service.selection.complete('place_42.wav');
+      await tester.pumpAndSettle();
+      expect(audio.events, ['validateFile']);
+      expect(settings.customPlaceSoundPath, 'place_42.wav');
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(service.deleted, isEmpty);
     },
   );
 

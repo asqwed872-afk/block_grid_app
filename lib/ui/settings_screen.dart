@@ -11,7 +11,7 @@ import 'app_background.dart';
 import 'board_view.dart';
 import 'save_warning.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final GameController game;
   final AppSettingsController settings;
   final GameAudio audio;
@@ -24,6 +24,23 @@ class SettingsScreen extends StatelessWidget {
     this.audio = const NoopGameAudio(),
     this.media = const MediaImportService(),
   });
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  GameController get game => widget.game;
+  AppSettingsController get settings => widget.settings;
+  GameAudio get audio => widget.audio;
+  String? _pendingImport;
+
+  Widget _importIcon(String key, IconData icon) => _pendingImport == key
+      ? const SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        )
+      : Icon(icon, size: 18);
 
   void _click() {
     if (settings.sfxAudible) {
@@ -56,7 +73,7 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true) {
+    if (confirmed == true && context.mounted) {
       final cleared = await game.resetBest();
       if (!cleared && context.mounted) {
         _showMessage(context, l10n.bestResetFailed);
@@ -240,38 +257,61 @@ class SettingsScreen extends StatelessWidget {
     _showMessage(context, l10n.customSoundError);
   }
 
-  Future<void> _chooseSound(
-    BuildContext context,
-    GameSoundAction action,
-  ) async {
+  Future<void> _importMedia(
+    BuildContext context, {
+    GameSoundAction? sound,
+  }) async {
+    if (_pendingImport != null) return;
     final l10n = AppLocalizations.of(context);
+    final service = widget.media;
+    final route = ModalRoute.of(context);
+    final key = sound == null ? 'background' : _soundActionKey(sound);
+    setState(() => _pendingImport = key);
+    String? unused;
     try {
-      final path = await media.pickAndImportSound(_soundActionKey(action));
-      if (path == null) return;
-      // Always validate by preparing playback; keep it silent when SFX is off.
-      final ok = await audio.previewFile(
-        path,
-        volume: settings.sfxAudible ? null : 0,
-      );
-      if (!ok) {
-        await media.deleteOwnedCopy(path);
-        if (context.mounted) {
+      final path = sound == null
+          ? await service.pickAndImportBackground()
+          : await service.pickAndImportSound(key);
+      unused = path;
+      if (path == null || !context.mounted || route?.isActive == false) return;
+      if (sound != null) {
+        final ok = await audio.previewFile(
+          path,
+          volume: settings.sfxAudible ? null : 0,
+        );
+        if (!context.mounted || route?.isActive == false) return;
+        if (!ok) {
           _showMessage(context, l10n.customSoundError);
+          return;
         }
-        return;
       }
-      await _setCustomSoundPath(action, path);
+      // The settings controller now owns the file, including write retries.
+      unused = null;
+      if (sound == null) {
+        await settings.setCustomBackgroundPath(path);
+      } else {
+        await _setCustomSoundPath(sound, path);
+      }
     } on MediaImportException catch (e) {
       if (!context.mounted) return;
+      final tooLarge = e.error == MediaImportError.tooLarge;
       _showMessage(
         context,
-        e.error == MediaImportError.tooLarge
-            ? l10n.audioTooLargeError
-            : l10n.audioUnsupportedError,
+        sound == null
+            ? (tooLarge
+                  ? l10n.backgroundTooLargeError
+                  : l10n.backgroundInvalidError)
+            : (tooLarge ? l10n.audioTooLargeError : l10n.audioUnsupportedError),
       );
     } catch (_) {
       if (!context.mounted) return;
-      _showMessage(context, l10n.customSoundError);
+      _showMessage(
+        context,
+        sound == null ? l10n.backgroundInvalidError : l10n.customSoundError,
+      );
+    } finally {
+      if (mounted) setState(() => _pendingImport = null);
+      if (unused != null) await service.deleteOwnedCopy(unused);
     }
   }
 
@@ -283,26 +323,6 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _selectTheme(BuildContext context, String code) async {
     _click();
     await settings.selectTheme(code);
-  }
-
-  Future<void> _chooseBackground(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    try {
-      final path = await media.pickAndImportBackground();
-      if (path == null) return;
-      await settings.setCustomBackgroundPath(path);
-    } on MediaImportException catch (e) {
-      if (!context.mounted) return;
-      _showMessage(
-        context,
-        e.error == MediaImportError.tooLarge
-            ? l10n.backgroundTooLargeError
-            : l10n.backgroundInvalidError,
-      );
-    } catch (_) {
-      if (!context.mounted) return;
-      _showMessage(context, l10n.backgroundInvalidError);
-    }
   }
 
   Future<void> _removeBackground(BuildContext context) async {
@@ -403,13 +423,17 @@ class SettingsScreen extends StatelessWidget {
                 label: Text(l10n.previewSound),
               ),
               TextButton.icon(
-                onPressed: () => _chooseSound(context, action),
-                icon: const Icon(Icons.folder_open, size: 18),
+                onPressed: _pendingImport == null
+                    ? () => _importMedia(context, sound: action)
+                    : null,
+                icon: _importIcon(_soundActionKey(action), Icons.folder_open),
                 label: Text(l10n.chooseSound),
               ),
               if (path.isNotEmpty)
                 TextButton.icon(
-                  onPressed: () => _resetSound(context, action),
+                  onPressed: _pendingImport == _soundActionKey(action)
+                      ? null
+                      : () => _resetSound(context, action),
                   icon: const Icon(Icons.restore, size: 18),
                   label: Text(l10n.resetSound),
                 ),
@@ -655,7 +679,9 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   title: Text(_themeName(l10n, code)),
                   selected: code == current.themeCode,
-                  onTap: () => _selectTheme(context, code),
+                  onTap: _pendingImport == 'background'
+                      ? null
+                      : () => _selectTheme(context, code),
                 ),
               _backgroundPreview(context, l10n, current),
               Padding(
@@ -665,13 +691,17 @@ class SettingsScreen extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
-                      onPressed: () => _chooseBackground(context),
-                      icon: const Icon(Icons.image_outlined),
+                      onPressed: _pendingImport == null
+                          ? () => _importMedia(context)
+                          : null,
+                      icon: _importIcon('background', Icons.image_outlined),
                       label: Text(l10n.chooseBackground),
                     ),
                     if (current.customBackgroundPath.isNotEmpty)
                       OutlinedButton.icon(
-                        onPressed: () => _removeBackground(context),
+                        onPressed: _pendingImport == 'background'
+                            ? null
+                            : () => _removeBackground(context),
                         icon: const Icon(Icons.hide_image_outlined),
                         label: Text(l10n.removeBackground),
                       ),
