@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @mediaWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save a copy on this device. Check free space and try again.'**
+  String get mediaWriteFailed;
+
   /// No description provided for @pieceDoesNotFit.
   ///
   /// In en, this message translates to:

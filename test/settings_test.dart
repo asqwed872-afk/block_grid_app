@@ -26,6 +26,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'drag_helper.dart';
 import 'test_locale_helper.dart';
 
+class _FullDiskFile extends Fake implements File {
+  final bool alreadyExists;
+  bool deleted = false;
+  _FullDiskFile({required this.alreadyExists});
+
+  @override
+  Future<File> create({bool recursive = false, bool exclusive = false}) async {
+    expect(exclusive, isTrue);
+    if (alreadyExists) throw const FileSystemException('Name collision');
+    return this;
+  }
+
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) async {
+    throw const FileSystemException('Out of space');
+  }
+
+  @override
+  Future<File> delete({bool recursive = false}) async {
+    deleted = true;
+    return this;
+  }
+}
+
 class _DelayedImport extends MediaImportService {
   final selection = Completer<String?>();
   final deleted = <String>[];
@@ -407,6 +435,23 @@ void main() {
       expect(await bestStore.load(), 0);
       final loaded = await settingsStore.load();
       expect(loaded, configured);
+    });
+
+    test('a failed media write discards only the new partial copy', () async {
+      for (final exists in [true, false]) {
+        final file = _FullDiskFile(alreadyExists: exists);
+        await expectLater(
+          MediaImportService.writeNewCopy(file, Uint8List(20)),
+          throwsA(
+            isA<MediaImportException>().having(
+              (e) => e.error,
+              'reason',
+              MediaImportError.writeFailed,
+            ),
+          ),
+        );
+        expect(file.deleted, !exists);
+      }
     });
 
     test('cleanup only accepts filenames created by the importer in its own folders', () {

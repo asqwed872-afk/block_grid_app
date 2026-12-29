@@ -10,6 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get mediaWriteFailed =>
+      'Couldn’t save a copy on this device. Check free space and try again.';
+
+  @override
   String get pieceDoesNotFit => 'No space';
 
   @override

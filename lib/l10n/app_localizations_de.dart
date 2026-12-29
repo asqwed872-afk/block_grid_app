@@ -10,6 +10,10 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get mediaWriteFailed =>
+      'Die Kopie konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut.';
+
+  @override
   String get pieceDoesNotFit => 'Kein Platz';
 
   @override

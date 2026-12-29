@@ -1,5 +1,6 @@
 {
   "@@locale": "pt_BR",
+  "mediaWriteFailed": "Não foi possível salvar uma cópia no dispositivo. Verifique o espaço livre e tente novamente.",
   "pieceDoesNotFit": "Não cabe",
   "viewBoard": "Ver tabuleiro final",
   "noMoves": "Nenhuma das peças restantes cabe no tabuleiro.",

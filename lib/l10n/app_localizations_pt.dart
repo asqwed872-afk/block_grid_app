@@ -10,6 +10,10 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get mediaWriteFailed =>
+      'Não foi possível guardar uma cópia no dispositivo. Verifica o espaço livre e tenta novamente.';
+
+  @override
   String get pieceDoesNotFit => 'Não cabe';
 
   @override
@@ -327,6 +331,10 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get mediaWriteFailed =>
+      'Não foi possível salvar uma cópia no dispositivo. Verifique o espaço livre e tente novamente.';
 
   @override
   String get pieceDoesNotFit => 'Não cabe';

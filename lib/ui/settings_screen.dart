@@ -334,7 +334,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await _setCustomSoundPath(sound, path);
       }
     } on MediaImportException catch (e) {
-      if (!context.mounted) return;
+      if (!context.mounted || route?.isActive == false) return;
+      if (e.error == MediaImportError.writeFailed) {
+        _showMessage(context, l10n.mediaWriteFailed);
+        return;
+      }
       final tooLarge = e.error == MediaImportError.tooLarge;
       _showMessage(
         context,
@@ -345,7 +349,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : (tooLarge ? l10n.audioTooLargeError : l10n.audioUnsupportedError),
       );
     } catch (_) {
-      if (!context.mounted) return;
+      if (!context.mounted || route?.isActive == false) return;
       _showMessage(
         context,
         sound == null ? l10n.backgroundInvalidError : l10n.customSoundError,

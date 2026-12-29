@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
-enum MediaImportError { tooLarge, unsupportedFormat, invalidFile }
+enum MediaImportError { tooLarge, unsupportedFormat, invalidFile, writeFailed }
 
 class MediaImportException implements Exception {
   final MediaImportError error;
@@ -111,15 +111,40 @@ class MediaImportService {
   }
 
   Future<Directory> _ownedDirectory(String name) async {
-    final docs = await getApplicationDocumentsDirectory();
-    final dir = Directory('${docs.path}${Platform.pathSeparator}$name');
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      return await Directory('${docs.path}${Platform.pathSeparator}$name')
+          .create(recursive: true);
+    } on Exception {
+      throw const MediaImportException(MediaImportError.writeFailed);
     }
-    return dir;
+  }
+
+  @visibleForTesting
+  static Future<String> writeNewCopy(File target, Uint8List bytes) async {
+    var created = false;
+    try {
+      // Even if a generated name collides, never overwrite a previous import.
+      await target.create(exclusive: true);
+      created = true;
+      await target.writeAsBytes(bytes, flush: true);
+      return target.path;
+    } on FileSystemException {
+      if (created) {
+        try {
+          await target.delete();
+        } on FileSystemException {
+          // Keep the original write failure if cleanup is also unavailable.
+        }
+      }
+      throw const MediaImportException(MediaImportError.writeFailed);
+    }
   }
 
   Future<String?> pickAndImportSound(String actionKey) async {
+    if (!const {'place', 'clear', 'lose'}.contains(actionKey)) {
+      throw ArgumentError.value(actionKey, 'actionKey');
+    }
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: audioExtensions,
@@ -150,8 +175,7 @@ class MediaImportService {
       '${dir.path}${Platform.pathSeparator}'
       '${actionKey}_${DateTime.now().microsecondsSinceEpoch}.$ext',
     );
-    await target.writeAsBytes(bytes, flush: true);
-    return target.path;
+    return writeNewCopy(target, bytes);
   }
 
   Future<String?> pickAndImportBackground() async {
@@ -180,8 +204,7 @@ class MediaImportService {
       '${dir.path}${Platform.pathSeparator}'
       'background_${DateTime.now().microsecondsSinceEpoch}.jpg',
     );
-    await target.writeAsBytes(jpg, flush: true);
-    return target.path;
+    return writeNewCopy(target, jpg);
   }
 
   // Decoding and resizing phone photos must not block Flutter's UI isolate.

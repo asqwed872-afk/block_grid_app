@@ -10,6 +10,10 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get mediaWriteFailed =>
+      'Не удалось сохранить копию на устройстве. Проверьте свободное место и повторите попытку.';
+
+  @override
   String get pieceDoesNotFit => 'Нет места';
 
   @override

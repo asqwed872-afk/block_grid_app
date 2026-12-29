@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "mediaWriteFailed": "Impossible d’enregistrer une copie sur cet appareil. Vérifiez l’espace disponible et réessayez.",
   "pieceDoesNotFit": "Pas de place",
   "viewBoard": "Voir la grille finale",
   "noMoves": "Aucune des pièces restantes ne peut être placée sur la grille.",
