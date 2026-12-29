@@ -46,7 +46,7 @@ class _GameScreenState extends State<GameScreen>
   // Only the finger that touched the tray first can move or drop a piece.
   ({int pointer, Offset start})? _contact;
   int? _dragSlot;
-  Offset? _ghostTopLeft; // in stack coordinates
+  final _ghostTopLeft = ValueNotifier(Offset.zero); // in stack coordinates
   PlacementPreview? _preview;
   double _cellSize = 40;
   double _trayHeight = 132;
@@ -56,20 +56,18 @@ class _GameScreenState extends State<GameScreen>
   // Invalid-return animation: ghost shrinks back into its tray slot.
   late final AnimationController _returnCtrl =
       AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 200),
-        )
-        ..addListener(() => setState(() {}))
-        ..addStatusListener((status) {
-          if (status == AnimationStatus.completed && mounted) {
-            setState(() {
-              _returnPiece = null;
-              _returnFrom = null;
-              _returnTo = null;
-              _returnSlot = null;
-            });
-          }
-        });
+        vsync: this,
+        duration: const Duration(milliseconds: 200),
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() {
+            _returnPiece = null;
+            _returnFrom = null;
+            _returnTo = null;
+            _returnSlot = null;
+          });
+        }
+      });
   TrayPiece? _returnPiece;
   Offset? _returnFrom;
   Offset? _returnTo;
@@ -109,6 +107,7 @@ class _GameScreenState extends State<GameScreen>
     WidgetsBinding.instance.removeObserver(this);
     _runTimer?.cancel();
     _popupTimer?.cancel();
+    _ghostTopLeft.dispose();
     _returnCtrl.dispose();
     super.dispose();
   }
@@ -143,6 +142,13 @@ class _GameScreenState extends State<GameScreen>
     final anchorCol = ((ghost.dx - boardOrigin.dx) / _cellSize).round();
     final anchorRow = ((ghost.dy - boardOrigin.dy) / _cellSize).round();
 
+    // The piece follows every pointer move. Only a new cell needs a preview.
+    _ghostTopLeft.value = ghost;
+    if (_dragSlot == slot &&
+        _preview?.anchorRow == anchorRow &&
+        _preview?.anchorCol == anchorCol) {
+      return;
+    }
     setState(() {
       if (_dragSlot == null) {
         _dragSlot = slot;
@@ -152,7 +158,6 @@ class _GameScreenState extends State<GameScreen>
         _returnTo = null;
         _returnSlot = null;
       }
-      _ghostTopLeft = ghost;
       _preview = _c.previewAt(slot, anchorRow, anchorCol);
     });
   }
@@ -201,14 +206,13 @@ class _GameScreenState extends State<GameScreen>
     final slot = _dragSlot;
     if (slot == null) return;
     final preview = _preview;
-    final fromGhost = _ghostTopLeft;
+    final fromGhost = _ghostTopLeft.value;
     setState(() {
       _dragSlot = null;
-      _ghostTopLeft = null;
       _preview = null;
     });
     if (!place || preview == null || !preview.valid) {
-      if (fromGhost != null) _startReturn(slot, fromGhost);
+      _startReturn(slot, fromGhost);
       return;
     }
     if (_c.place(slot, preview.anchorRow, preview.anchorCol)) {
@@ -259,7 +263,6 @@ class _GameScreenState extends State<GameScreen>
       _returnTo = null;
       _returnSlot = null;
       _dragSlot = null;
-      _ghostTopLeft = null;
       _preview = null;
     });
     unawaited(_c.newGame());
@@ -516,19 +519,21 @@ class _GameScreenState extends State<GameScreen>
                             children: [
                               Expanded(
                                 child: Center(
-                                  child: BoardView(
-                                    key: _boardKey,
-                                    board: _c.board,
-                                    size: size,
-                                    preview: _preview,
-                                    placedCells: _c.lastPlacedCells,
-                                    clearedRows: _c.lastClearedRows,
-                                    clearedCols: _c.lastClearedCols,
-                                    placementSeq: _c.placementSeq,
-                                    animationsEnabled:
-                                        widget.settings.animationsEnabled,
-                                    previewLinesEnabled:
-                                        widget.settings.previewLinesEnabled,
+                                  child: RepaintBoundary(
+                                    child: BoardView(
+                                      key: _boardKey,
+                                      board: _c.board,
+                                      size: size,
+                                      preview: _preview,
+                                      placedCells: _c.lastPlacedCells,
+                                      clearedRows: _c.lastClearedRows,
+                                      clearedCols: _c.lastClearedCols,
+                                      placementSeq: _c.placementSeq,
+                                      animationsEnabled:
+                                          widget.settings.animationsEnabled,
+                                      previewLinesEnabled:
+                                          widget.settings.previewLinesEnabled,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -552,12 +557,14 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ],
                 ),
-                if (_dragSlot != null &&
-                    _ghostTopLeft != null &&
-                    _c.tray[_dragSlot!] != null)
-                  Positioned(
-                    left: _ghostTopLeft!.dx,
-                    top: _ghostTopLeft!.dy,
+                if (_dragSlot != null && _c.tray[_dragSlot!] != null)
+                  ValueListenableBuilder<Offset>(
+                    valueListenable: _ghostTopLeft,
+                    builder: (_, offset, child) => Positioned(
+                      left: offset.dx,
+                      top: offset.dy,
+                      child: child!,
+                    ),
                     child: IgnorePointer(
                       child: PieceCells(
                         def: _c.tray[_dragSlot!]!.def,
@@ -570,30 +577,30 @@ class _GameScreenState extends State<GameScreen>
                 if (_returnPiece != null &&
                     _returnFrom != null &&
                     _returnTo != null)
-                  Positioned(
-                    left: Offset.lerp(
-                      _returnFrom,
-                      _returnTo,
-                      _easeOut(_returnCtrl.value),
-                    )!.dx,
-                    top: Offset.lerp(
-                      _returnFrom,
-                      _returnTo,
-                      _easeOut(_returnCtrl.value),
-                    )!.dy,
-                    child: IgnorePointer(
-                      child: PieceCells(
-                        def: _returnPiece!.def,
-                        cellSize:
-                            _cellSize +
-                            (_returnTrayCell - _cellSize) *
-                                _easeOut(_returnCtrl.value),
-                        colorIndex: _returnPiece!.colorIndex,
-                        opacity: 0.9,
-                      ),
-                    ),
-                  ),
+                  _returnAnimation(_returnPiece!, _returnFrom!, _returnTo!),
               ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _returnAnimation(TrayPiece piece, Offset from, Offset to) {
+    return AnimatedBuilder(
+      animation: _returnCtrl,
+      builder: (context, _) {
+        final t = _easeOut(_returnCtrl.value);
+        final position = Offset.lerp(from, to, t)!;
+        return Positioned(
+          left: position.dx,
+          top: position.dy,
+          child: IgnorePointer(
+            child: PieceCells(
+              def: piece.def,
+              cellSize: _cellSize + (_returnTrayCell - _cellSize) * t,
+              colorIndex: piece.colorIndex,
+              opacity: 0.9,
             ),
           ),
         );

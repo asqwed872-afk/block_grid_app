@@ -12,6 +12,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  testWidgets('moving inside one cell and returning a piece reuse the board', (
+    tester,
+  ) async {
+    final game = GameController(rng: Random(1));
+    game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(controller: game, settings: AppSettingsController()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final boardFinder = find.byType(BoardView);
+    final rect = tester.getRect(boardFinder);
+    final cell = rect.width / 8;
+    final pieces = find.byType(PieceCells);
+    final finger = await tester.startGesture(tester.getCenter(pieces.first));
+    await finger.moveTo(rect.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+    await tester.pump();
+    final board = tester.widget<BoardView>(boardFinder);
+    expect(board.preview?.cells, {(1, 1)});
+    final start = tester.getCenter(pieces.last);
+    for (var i = 1; i <= 5; i++) {
+      await finger.moveBy(const Offset(1, 0));
+      await tester.pump();
+      expect(tester.widget(boardFinder), same(board));
+      expect(tester.getCenter(pieces.last), start + Offset(i.toDouble(), 0));
+    }
+    await finger.moveBy(Offset(cell, 0));
+    await tester.pump();
+    expect(tester.widget<BoardView>(boardFinder).preview?.cells, {(1, 2)});
+    await finger.cancel();
+    await tester.pump();
+    final returning = tester.widget<BoardView>(boardFinder);
+    expect(returning.preview, isNull);
+    final previous = tester.getCenter(pieces.last);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget(boardFinder), same(returning));
+    expect(tester.getCenter(pieces.last), isNot(previous));
+    await tester.pumpAndSettle();
+    expect(pieces, findsNWidgets(3));
+    expect(game.piecesPlaced, 0);
+  });
+
   testWidgets(
     'short phones keep a usable board with large text in all languages',
     (tester) async {
