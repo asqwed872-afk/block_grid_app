@@ -99,6 +99,7 @@ class _GameScreenState extends State<GameScreen>
   double _returnTrayCell = 30;
   bool _confirmingRestart = false;
   bool _routeActive = true;
+  bool _windowFits = true;
   late int _entryPlacement;
   int? _resumedTray;
   List<bool>? _trayAvailability;
@@ -152,6 +153,7 @@ class _GameScreenState extends State<GameScreen>
   void _syncTimer(AppLifecycleState? state) {
     _c.setClockRunning(
       _routeActive &&
+          _windowFits &&
           !_confirmingRestart &&
           (state == null || state == AppLifecycleState.resumed),
     );
@@ -173,12 +175,14 @@ class _GameScreenState extends State<GameScreen>
 
   void _discardGesture() {
     if (_contact == null && _returnPiece == null) return;
-    setState(() {
-      _contact = null;
-      _dragSlot = null;
-      _preview = null;
-      _stopReturn();
-    });
+    setState(_clearGesture);
+  }
+
+  void _clearGesture() {
+    _contact = null;
+    _dragSlot = null;
+    _preview = null;
+    _stopReturn();
   }
 
   void _stopReturn() {
@@ -752,56 +756,79 @@ class _GameScreenState extends State<GameScreen>
             onMenu: widget.onMenu == null ? null : _returnToMenu,
           );
         }
-        final dragged = _dragSlot == null ? null : _c.tray[_dragSlot!];
         return Scaffold(
           backgroundColor: Colors.transparent,
-          body: SafeArea(
-            child: Stack(
-              key: _stackKey,
-              children: [
-                LayoutBuilder(
-                  builder: (context, bounds) => Column(
-                    children: [
-                      _header(
-                        context,
-                        bounds.maxHeight < 390 || bounds.maxWidth < 280,
-                      ),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) =>
-                              _playArea(context, constraints, dragged),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (dragged != null)
-                  ValueListenableBuilder<Offset>(
-                    valueListenable: _ghostTopLeft,
-                    builder: (_, offset, child) => Positioned(
-                      left: offset.dx,
-                      top: offset.dy,
-                      child: child!,
-                    ),
-                    child: IgnorePointer(
-                      child: PieceCells(
-                        def: dragged.def,
-                        cellSize: _cellSize,
-                        colorIndex: dragged.colorIndex,
-                        opacity: _dragOpacity,
-                      ),
-                    ),
-                  ),
-                if (_animationsEnabled &&
-                    _returnPiece != null &&
-                    _returnFrom != null &&
-                    _returnTo != null)
-                  _returnAnimation(_returnPiece!, _returnFrom!, _returnTo!),
-              ],
-            ),
-          ),
+          body: SafeArea(child: LayoutBuilder(builder: _gameWindow)),
         );
       },
+    );
+  }
+
+  Widget _gameWindow(BuildContext context, BoxConstraints bounds) {
+    // Allow 64 for the compact header, 88 for the tray and gap, and
+    // at least 10 per cell. Insets and a save warning can shrink this area.
+    final fits = bounds.maxHeight >= 232 && bounds.maxWidth >= 220;
+    if (_windowFits != fits) {
+      _windowFits = fits;
+      if (!fits) _clearGesture();
+      _syncTimer(WidgetsBinding.instance.lifecycleState);
+    }
+    if (!fits) {
+      final l10n = AppLocalizations.of(context);
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.expandWindow, textAlign: TextAlign.center),
+              if (widget.onMenu != null) ...[
+                const SizedBox(height: 8),
+                FilledButton.tonal(
+                  onPressed: _returnToMenu,
+                  child: Text(l10n.backToMenu),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    final dragged = _dragSlot == null ? null : _c.tray[_dragSlot!];
+    return Stack(
+      key: _stackKey,
+      children: [
+        Column(
+          children: [
+            _header(context, bounds.maxHeight < 390 || bounds.maxWidth < 280),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) =>
+                    _playArea(context, constraints, dragged),
+              ),
+            ),
+          ],
+        ),
+        if (dragged != null)
+          ValueListenableBuilder<Offset>(
+            valueListenable: _ghostTopLeft,
+            builder: (_, offset, child) =>
+                Positioned(left: offset.dx, top: offset.dy, child: child!),
+            child: IgnorePointer(
+              child: PieceCells(
+                def: dragged.def,
+                cellSize: _cellSize,
+                colorIndex: dragged.colorIndex,
+                opacity: _dragOpacity,
+              ),
+            ),
+          ),
+        if (_animationsEnabled &&
+            _returnPiece != null &&
+            _returnFrom != null &&
+            _returnTo != null)
+          _returnAnimation(_returnPiece!, _returnFrom!, _returnTo!),
+      ],
     );
   }
 

@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @expandWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Enlarge the window to keep playing.'**
+  String get expandWindow;
+
   /// No description provided for @mediaWriteFailed.
   ///
   /// In en, this message translates to:

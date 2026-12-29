@@ -10,6 +10,9 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get expandWindow => 'Agrandissez la fenêtre pour continuer à jouer.';
+
+  @override
   String get mediaWriteFailed =>
       'Impossible d’enregistrer une copie sur cet appareil. Vérifiez l’espace disponible et réessayez.';
 

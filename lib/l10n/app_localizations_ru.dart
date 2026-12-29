@@ -10,6 +10,9 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get expandWindow => 'Увеличьте окно, чтобы продолжить игру.';
+
+  @override
   String get mediaWriteFailed =>
       'Не удалось сохранить копию на устройстве. Проверьте свободное место и повторите попытку.';
 

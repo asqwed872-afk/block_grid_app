@@ -1,5 +1,6 @@
 {
   "@@locale": "de",
+  "expandWindow": "Vergrößere das Fenster, um weiterzuspielen.",
   "mediaWriteFailed": "Die Kopie konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut.",
   "pieceDoesNotFit": "Kein Platz",
   "viewBoard": "Spielfeld ansehen",

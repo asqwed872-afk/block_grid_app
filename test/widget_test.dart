@@ -23,6 +23,59 @@ class _CountingGame extends GameController {
 }
 
 void main() {
+  testWidgets('a tiny split window pauses play and restores the same board', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 320);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = GameController(
+      rng: Random(1),
+      runClock: tester.binding.clock.stopwatch(),
+    );
+    await game.newGame();
+    game.board[5] = 3;
+    final piece = game.tray.first;
+    var exited = false;
+    await tester.pumpWidget(
+      localizedApp(
+        home: GameScreen(
+          controller: game,
+          settings: AppSettingsController(),
+          onMenu: () => exited = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(PieceCells).first),
+    );
+    await finger.moveTo(tester.getCenter(find.byType(BoardView)));
+    await tester.pump();
+    tester.view.physicalSize = const Size(360, 130);
+    await tester.pumpAndSettle();
+    await finger.up();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BoardView), findsNothing);
+    expect(find.text('Увеличьте окно, чтобы продолжить игру.'), findsOneWidget);
+    final time = game.elapsedSeconds;
+    await tester.pump(const Duration(seconds: 8));
+    expect(game.elapsedSeconds, time);
+    tester.view.physicalSize = const Size(360, 320);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(game.elapsedSeconds, greaterThan(time));
+    expect(game.board[5], 3);
+    expect(game.tray.first, same(piece));
+    expect(game.piecesPlaced, 0);
+    expect(tester.widget<BoardView>(find.byType(BoardView)).preview, isNull);
+    tester.view.physicalSize = const Size(170, 320);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('В меню'));
+    expect(exited, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final size in const [
     Size(320, 480),
     Size(360, 640),

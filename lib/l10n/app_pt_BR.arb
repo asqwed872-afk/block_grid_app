@@ -1,5 +1,6 @@
 {
   "@@locale": "pt_BR",
+  "expandWindow": "Aumente a janela para continuar jogando.",
   "mediaWriteFailed": "Não foi possível salvar uma cópia no dispositivo. Verifique o espaço livre e tente novamente.",
   "pieceDoesNotFit": "Não cabe",
   "viewBoard": "Ver tabuleiro final",
