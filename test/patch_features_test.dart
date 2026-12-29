@@ -271,6 +271,40 @@ void main() {
       },
     );
 
+    test('a saved record repairs a stale best but respects resets and newer scores', () async {
+      final positions = FakeGameSnapshotStore();
+      final game = GameController(gameStore: positions)..best = 12;
+      await game.newGame();
+      game.score = 12;
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 1);
+      expect(game.place(0, 0, 0), isTrue);
+      await game.saveCurrentGame();
+      expect(positions.stored!.beatBest, isTrue);
+      final records = SharedPrefsBestScoreStore();
+
+      Future<GameController> resume(int? best, int expected) async {
+        SharedPreferences.setMockInitialValues({
+          GameConfig.bestScoreKey: ?best,
+        });
+        final restored = GameController(store: records, gameStore: positions);
+        await restored.loadBest();
+        expect(await restored.loadSavedGame(), isTrue);
+        expect(restored.best, expected);
+        expect(restored.score, 13);
+        await restored.retrySave();
+        expect(await records.load(), expected);
+        return restored;
+      }
+
+      expect((await resume(12, 13)).isNewRecord, isTrue);
+      expect((await resume(null, 0)).isNewRecord, isFalse);
+      expect((await resume(20, 20)).isNewRecord, isFalse);
+      positions.stored = GameSnapshot.fromJson(
+        positions.stored!.toJson()..remove('beatBest'),
+      );
+      expect((await resume(12, 12)).isNewRecord, isFalse);
+    });
+
     test('a valid move alone persists the latest playable position', () async {
       final store = FakeGameSnapshotStore();
       final game = GameController(gameStore: store, rng: Random(5));

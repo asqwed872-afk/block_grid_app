@@ -220,6 +220,12 @@ class GameController extends ChangeNotifier {
     hasActiveRun = true;
     hasSavedGame = true;
     saveFailed = false;
+    // The position and record are separate writes. A missing record may mean
+    // the player reset it, so only repair a stale, positive score.
+    if (_beatBest && best > 0 && score > best) {
+      best = score;
+      unawaited(_saveBest(best));
+    }
     notifyListeners();
     return true;
   }
