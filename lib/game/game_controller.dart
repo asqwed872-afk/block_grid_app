@@ -21,7 +21,7 @@ class PlacementPreview {
   /// Absolute cells the piece would occupy (may be off-board when [valid] is false).
   final Set<Cell> cells;
 
-  /// Full rows/columns that would clear (only computed when [valid]).
+  /// Full rows/columns that would clear, omitted for validity-only previews.
   final Set<int> rowsToClear;
   final Set<int> colsToClear;
 
@@ -386,7 +386,12 @@ class GameController extends ChangeNotifier {
     return piece != null && isPlayable(piece.def);
   }
 
-  PlacementPreview previewAt(int slot, int anchorRow, int anchorCol) {
+  PlacementPreview previewAt(
+    int slot,
+    int anchorRow,
+    int anchorCol, {
+    bool includeLines = true,
+  }) {
     final piece = tray[slot];
     if (piece == null) {
       return PlacementPreview(
@@ -400,9 +405,9 @@ class GameController extends ChangeNotifier {
         .map((cell) => (anchorRow + cell.$1, anchorCol + cell.$2))
         .toSet();
     final valid = canPlace(piece.def, anchorRow, anchorCol);
-    if (!valid) {
+    if (!valid || !includeLines) {
       return PlacementPreview(
-        valid: false,
+        valid: valid,
         anchorRow: anchorRow,
         anchorCol: anchorCol,
         cells: cells,

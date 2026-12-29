@@ -56,6 +56,7 @@ class _GameScreenState extends State<GameScreen>
   int? _dragSlot;
   final _ghostTopLeft = ValueNotifier(Offset.zero); // in stack coordinates
   PlacementPreview? _preview;
+  bool _previewIncludesLines = true;
   Rect? _previewBoard;
   double get _dragOpacity {
     final preview = _preview;
@@ -254,8 +255,18 @@ class _GameScreenState extends State<GameScreen>
         _popup = null;
         _stopReturn();
       }
-      _preview = _c.previewAt(slot, anchorRow, anchorCol);
+      _updatePreview(slot, anchorRow, anchorCol);
     });
+  }
+
+  void _updatePreview(int slot, int row, int col) {
+    _previewIncludesLines = widget.settings.previewLinesEnabled;
+    _preview = _c.previewAt(
+      slot,
+      row,
+      col,
+      includeLines: _previewIncludesLines,
+    );
   }
 
   double _trayCellFor(TrayPiece piece, double slotWidth) => min(
@@ -837,6 +848,11 @@ class _GameScreenState extends State<GameScreen>
           ),
         ),
       );
+    }
+    final preview = _preview;
+    if (preview != null &&
+        _previewIncludesLines != widget.settings.previewLinesEnabled) {
+      _updatePreview(_dragSlot!, preview.anchorRow, preview.anchorCol);
     }
     final dragged = _dragSlot == null ? null : _c.tray[_dragSlot!];
     return Stack(

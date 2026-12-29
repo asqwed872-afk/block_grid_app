@@ -548,17 +548,26 @@ void main() {
     await settings.setPreviewLinesEnabled(false);
     await tester.pump();
     expect(find.text('+21'), findsNothing);
+    final hidden = tester.widget<BoardView>(find.byType(BoardView)).preview!;
+    expect(hidden.valid, isTrue);
+    expect(hidden.cells, {(0, 0)});
+    expect(hidden.linesToClear, 0);
     await settings.setPreviewLinesEnabled(true);
+    await tester.pump();
+    expect(find.text('+21'), findsOneWidget);
     await finger.moveBy(Offset(cell, 0));
     await tester.pump();
     expect(find.text('+21'), findsNothing);
     await finger.moveBy(Offset(-cell, 0));
     await tester.pump();
     expect(find.text('+21'), findsOneWidget);
+    await settings.setPreviewLinesEnabled(false);
+    await tester.pump();
     await finger.up();
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.visibility_outlined), findsNothing);
     expect(game.score, 21);
+    expect(game.lastClearedRows, {0});
     expect(find.text('+21'), findsOneWidget);
     final combo = find.text('Комбо ×2');
     expect(

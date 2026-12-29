@@ -96,6 +96,8 @@ void main() {
         final shapes = <String>{};
         var moves = 0;
         for (var run = 0; run < uiRuns; run++) {
+          final hints = run.isEven == (size.height >= 640);
+          await settings.setPreviewLinesEnabled(hints);
           await tester.tap(find.text('Играть'));
           await tester.pumpAndSettle();
           if (size.height == 320) {
@@ -140,11 +142,24 @@ void main() {
             final preview = tester.widget<BoardView>(board).preview!;
             expect(preview.valid, isTrue, reason: reason);
             expect(preview.cells, expected, reason: reason);
-            final score = game.score + game.scoreFor(preview).gained;
+            final full = game.previewAt(slot, r, c);
+            expect(
+              preview.rowsToClear,
+              hints ? full.rowsToClear : isEmpty,
+              reason: reason,
+            );
+            expect(
+              preview.colsToClear,
+              hints ? full.colsToClear : isEmpty,
+              reason: reason,
+            );
+            final score = game.score + game.scoreFor(full).gained;
             await finger.up();
             await tester.pumpAndSettle();
             moves++;
             expect(game.lastPlacedCells, expected, reason: reason);
+            expect(game.lastClearedRows, full.rowsToClear, reason: reason);
+            expect(game.lastClearedCols, full.colsToClear, reason: reason);
             expect(game.score, score, reason: reason);
             choices = _legalMoves(game);
             if (choices.isEmpty) break;
