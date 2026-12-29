@@ -407,13 +407,12 @@ class SettingsScreen extends StatelessWidget {
                 icon: const Icon(Icons.folder_open, size: 18),
                 label: Text(l10n.chooseSound),
               ),
-              TextButton.icon(
-                onPressed: path.isEmpty
-                    ? null
-                    : () => _resetSound(context, action),
-                icon: const Icon(Icons.restore, size: 18),
-                label: Text(l10n.resetSound),
-              ),
+              if (path.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => _resetSound(context, action),
+                  icon: const Icon(Icons.restore, size: 18),
+                  label: Text(l10n.resetSound),
+                ),
             ],
           ),
         ],
@@ -423,21 +422,6 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _themeSwatch(BuildContext context, String code) {
     final scheme = Theme.of(context).colorScheme;
-    Decoration decoration;
-    switch (code) {
-      case 'light':
-        decoration = const BoxDecoration(color: Color(0xFFF1F5F8));
-      case 'gradient':
-        decoration = const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1B2F4B), Color(0xFF1F5D62)],
-          ),
-        );
-      default:
-        decoration = const BoxDecoration(color: Color(0xFF17232B));
-    }
     return Container(
       width: 32,
       height: 32,
@@ -447,7 +431,7 @@ class SettingsScreen extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(5),
-        child: DecoratedBox(decoration: decoration),
+        child: DecoratedBox(decoration: AppVisuals.baseDecoration(code)),
       ),
     );
   }
@@ -468,10 +452,15 @@ class SettingsScreen extends StatelessWidget {
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
             child: SizedBox(
-              height: 110,
+              height: 96,
               width: double.infinity,
               child: AppBackground(
                 settings: current,
@@ -680,13 +669,12 @@ class SettingsScreen extends StatelessWidget {
                       icon: const Icon(Icons.image_outlined),
                       label: Text(l10n.chooseBackground),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: current.customBackgroundPath.isEmpty
-                          ? null
-                          : () => _removeBackground(context),
-                      icon: const Icon(Icons.hide_image_outlined),
-                      label: Text(l10n.removeBackground),
-                    ),
+                    if (current.customBackgroundPath.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => _removeBackground(context),
+                        icon: const Icon(Icons.hide_image_outlined),
+                        label: Text(l10n.removeBackground),
+                      ),
                   ],
                 ),
               ),

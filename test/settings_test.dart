@@ -500,12 +500,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Установка блока'), findsOneWidget);
     expect(find.text('Прослушать'), findsWidgets);
+    expect(find.byIcon(Icons.restore), findsNothing);
     await scrollTo('Оформление');
     expect(find.text('Тёмная'), findsOneWidget);
     expect(find.text('Светлая'), findsOneWidget);
     expect(find.text('Градиент'), findsOneWidget);
     await scrollTo('Выбрать фон');
     expect(find.text('Выбрать фон'), findsOneWidget);
+    expect(find.byIcon(Icons.hide_image_outlined), findsNothing);
     await scrollTo('Сбросить рекорд');
     expect(find.text('Данные'), findsOneWidget);
     await scrollTo('Версия $appVersion');
@@ -654,6 +656,15 @@ void main() {
         audio.events.where((event) => event == 'preview:place'),
         hasLength(2),
       );
+      final reset = find.byIcon(Icons.restore);
+      expect(reset, findsOneWidget);
+      await tester.ensureVisible(reset);
+      await tester.pumpAndSettle();
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      expect(deleted, [sound]);
+      expect(settings.customPlaceSoundPath, isEmpty);
+      expect(reset, findsNothing);
     },
   );
 
