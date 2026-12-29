@@ -513,6 +513,45 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a narrow window stacks long scores and reserves room for points',
+    (tester) async {
+      tester.view.physicalSize = const Size(240, 320);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = GameController(rng: Random(1))
+        ..score = 12345
+        ..best = 18450;
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: game,
+            settings: AppSettingsController(),
+            onMenu: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.text('12345')).dy,
+        lessThan(tester.getCenter(find.text('18450')).dy),
+      );
+      expect(find.bySemanticsLabel('Счёт: 12345'), findsOneWidget);
+      expect(find.bySemanticsLabel('Рекорд: 18450'), findsOneWidget);
+      final board = tester.getRect(find.byType(BoardView));
+      final piece = await tester.startGesture(
+        tester.getCenter(find.byType(PieceCells).first),
+      );
+      await piece.moveTo(board.center);
+      await piece.up();
+      await tester.pumpAndSettle();
+      expect(find.text('+1'), findsOneWidget);
+      expect(tester.getRect(find.byType(BoardView)), board);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('combo feedback does not cover controls or shift the board', (
     tester,
   ) async {

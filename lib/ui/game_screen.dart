@@ -595,34 +595,98 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  Widget _header(BuildContext context, bool compact) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final scores = Row(
+  Widget _narrowScores(AppLocalizations l10n, ColorScheme scheme) {
+    Widget value(IconData icon, int number, Color color, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _scoreColumn(
-          l10n.score,
-          _c.score,
-          scheme.onSurface,
-          semanticLabel: l10n.scoreValue(_c.score),
-        ),
-        // Reserve space so feedback never covers the board or moves the buttons.
-        SizedBox(
-          width: compact ? 76 : 96,
-          height: 46,
-          child: FittedBox(fit: BoxFit.scaleDown, child: _moveFeedback(l10n)),
-        ),
-        _scoreColumn(
-          l10n.best,
-          _c.best,
-          AppVisuals.bestScoreColor(context),
-          record: _c.isNewRecord,
-          semanticLabel: _c.isNewRecord
-              ? '${l10n.newRecord} ${_c.best}'
-              : l10n.bestValue(_c.best),
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 4),
+        Text(
+          '$number',
+          semanticsLabel: label,
+          style: TextStyle(
+            color: color,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ],
     );
+    return SizedBox(
+      height: 52,
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  value(
+                    Icons.star_rounded,
+                    _c.score,
+                    scheme.onSurface,
+                    l10n.scoreValue(_c.score),
+                  ),
+                  value(
+                    _c.isNewRecord
+                        ? Icons.emoji_events_rounded
+                        : Icons.emoji_events_outlined,
+                    _c.best,
+                    AppVisuals.bestScoreColor(context),
+                    _c.isNewRecord
+                        ? '${l10n.newRecord} ${_c.best}'
+                        : l10n.bestValue(_c.best),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            flex: 2,
+            child: FittedBox(fit: BoxFit.scaleDown, child: _moveFeedback(l10n)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, BoxConstraints bounds) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final compact = bounds.maxHeight < 390 || bounds.maxWidth < 280;
+    final scores = compact && bounds.maxWidth < 300
+        ? _narrowScores(l10n, scheme)
+        : Row(
+            children: [
+              _scoreColumn(
+                l10n.score,
+                _c.score,
+                scheme.onSurface,
+                semanticLabel: l10n.scoreValue(_c.score),
+              ),
+              // Reserve space so feedback never covers the board or moves the buttons.
+              SizedBox(
+                width: compact ? 76 : 96,
+                height: 46,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _moveFeedback(l10n),
+                ),
+              ),
+              _scoreColumn(
+                l10n.best,
+                _c.best,
+                AppVisuals.bestScoreColor(context),
+                record: _c.isNewRecord,
+                semanticLabel: _c.isNewRecord
+                    ? '${l10n.newRecord} ${_c.best}'
+                    : l10n.bestValue(_c.best),
+              ),
+            ],
+          );
     if (compact) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -860,7 +924,7 @@ class _GameScreenState extends State<GameScreen>
       children: [
         Column(
           children: [
-            _header(context, bounds.maxHeight < 390 || bounds.maxWidth < 280),
+            _header(context, bounds),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) =>
