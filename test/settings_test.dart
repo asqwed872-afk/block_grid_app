@@ -499,6 +499,19 @@ void main() {
       },
     );
 
+    test('scaled JPEGs preserve orientation and the original aspect ratio', () {
+      for (final width in [3201, 6401, 12801]) {
+        final source = img.Image(width: width, height: 33);
+        source.exif.imageIfd.orientation = 6;
+        final output = img.decodeJpg(
+          MediaImportService.prepareBackgroundBytes(img.encodeJpg(source)),
+        )!;
+        expect(output.height, 1600);
+        expect(output.width, (33 * 1600 / width).round());
+        expect(output.exif.isEmpty, isTrue);
+      }
+    });
+
     test('an extreme panorama retains at least one pixel on each axis', () {
       final image = img.encodePng(img.Image(width: 5000, height: 1));
       final result = img.decodeJpg(

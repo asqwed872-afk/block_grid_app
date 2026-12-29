@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show max, min;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -51,6 +52,11 @@ class MediaImportService {
     }
   }
 
+  static int _shortSide(int width, int height) => max(
+    1,
+    (min(width, height) * maxBackgroundDimension / max(width, height)).round(),
+  );
+
   static Uint8List prepareBackgroundBytes(Uint8List bytes) {
     if (bytes.isEmpty || bytes.length > maxImageBytes) {
       throw MediaImportException(
@@ -60,6 +66,7 @@ class MediaImportService {
       );
     }
     img.Image? decoded;
+    int? jpegShortSide;
     try {
       // The file picker filters names. Only probe the formats offered in the UI.
       final decoder = <img.Decoder>[
@@ -77,7 +84,24 @@ class MediaImportService {
       if (info.width * info.height > maxBackgroundPixels) {
         throw const MediaImportException(MediaImportError.tooLarge);
       }
-      decoded = decoder.decodeFrame(0);
+      // Check the original pixel budget before downsampling.
+      final longest = max(info.width, info.height);
+      if (decoder is img.JpegDecoder && longest >= 2 * maxBackgroundDimension) {
+        final scale = const [
+          8,
+          4,
+          2,
+        ].firstWhere((factor) => longest >= factor * maxBackgroundDimension);
+        // The decoder rounds both edges up. Keep the original aspect ratio
+        // when fitting odd-sized photos to the final resolution.
+        jpegShortSide = _shortSide(info.width, info.height);
+        decoded = img.JpegDecoder(
+          scale: scale,
+          maxPixels: maxBackgroundPixels,
+        ).decode(bytes);
+      } else {
+        decoded = decoder.decodeFrame(0);
+      }
     } on MediaImportException {
       rethrow;
     } catch (_) {
@@ -94,14 +118,12 @@ class MediaImportService {
       final height = rotated ? decoded.width : decoded.height;
       final longest = width > height ? width : height;
       if (longest > maxBackgroundDimension) {
-        int scaled(int side) => (side * maxBackgroundDimension / longest)
-            .round()
-            .clamp(1, maxBackgroundDimension);
+        final shortest = jpegShortSide ?? _shortSide(width, height);
         // copyResize applies any outstanding EXIF rotation itself.
         output = img.copyResize(
           decoded,
-          width: scaled(width),
-          height: scaled(height),
+          width: width >= height ? maxBackgroundDimension : shortest,
+          height: width >= height ? shortest : maxBackgroundDimension,
           interpolation: img.Interpolation.average,
         );
       } else if (orientation != 1) {
