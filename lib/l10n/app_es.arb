@@ -1,5 +1,6 @@
 {
   "@@locale": "es",
+  "summaryNoCombo": "Sin combos",
   "expandWindow": "Amplía la ventana para seguir jugando.",
   "mediaWriteFailed": "No se pudo guardar una copia en el dispositivo. Comprueba el espacio libre e inténtalo de nuevo.",
   "pieceDoesNotFit": "No cabe",

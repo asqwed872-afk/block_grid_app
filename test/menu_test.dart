@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:block_grid_app/game/game_controller.dart';
 import 'package:block_grid_app/game/settings_controller.dart';
+import 'package:block_grid_app/l10n/app_localizations.dart';
 import 'package:block_grid_app/main.dart';
 import 'package:block_grid_app/ui/board_view.dart';
 import 'package:block_grid_app/ui/run_summary_screen.dart';
@@ -57,6 +58,40 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('the summary counts combos from the second consecutive clear', (
+    tester,
+  ) async {
+    final game = GameController(rng: Random(1))..gameOver = true;
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l10n = await AppLocalizations.delegate.load(locale);
+      for (final multiplier in [0, 1, 2, 5]) {
+        game.maxCombo = multiplier;
+        game.linesCleared = multiplier;
+        await tester.pumpWidget(
+          localizedApp(
+            locale: locale,
+            home: RunSummaryScreen(
+              game: game,
+              animationsEnabled: false,
+              onPlayAgain: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final combo = multiplier >= 2;
+        expect(
+          find.text(l10n.summaryNoCombo),
+          combo ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.text(l10n.summaryMaxCombo(multiplier)),
+          combo ? findsOneWidget : findsNothing,
+        );
+        expect(find.text(l10n.summaryLines(multiplier)), findsOneWidget);
+      }
+    }
+  });
 
   testWidgets('long wrapped statistics leave both summary actions on screen', (
     tester,

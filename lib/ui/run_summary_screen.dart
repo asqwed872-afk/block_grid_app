@@ -222,7 +222,9 @@ class RunSummaryScreen extends StatelessWidget {
               ),
               _stat(
                 Icons.bolt_rounded,
-                l10n.summaryMaxCombo(game.maxCombo),
+                game.maxCombo >= 2
+                    ? l10n.summaryMaxCombo(game.maxCombo)
+                    : l10n.summaryNoCombo,
                 compact,
               ),
               _stat(Icons.timer_outlined, l10n.summaryTime(_time), compact),

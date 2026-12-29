@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @summaryNoCombo.
+  ///
+  /// In en, this message translates to:
+  /// **'No combos'**
+  String get summaryNoCombo;
+
   /// No description provided for @expandWindow.
   ///
   /// In en, this message translates to:

@@ -10,6 +10,9 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get summaryNoCombo => 'Keine Combo';
+
+  @override
   String get expandWindow => 'Vergrößere das Fenster, um weiterzuspielen.';
 
   @override
