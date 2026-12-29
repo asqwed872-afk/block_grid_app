@@ -44,7 +44,7 @@ void main() {
       expect(find.byType(SimpleDialog), findsNothing);
       await back();
       expect(find.text('Играть'), findsOneWidget);
-      await doubleTap(find.byTooltip('Как играть'));
+      await doubleTap(find.text('Как играть'));
       await back();
       expect(find.byType(AlertDialog), findsNothing);
       final before = game.traySeq;
@@ -227,7 +227,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.help_outline_rounded));
+      final l10n = await AppLocalizations.delegate.load(locale);
+      expect(find.text(l10n.play).hitTestable(), findsOneWidget);
+      expect(find.text(l10n.settings).hitTestable(), findsOneWidget);
+      await tester.tap(find.text(l10n.howToPlay));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '$locale');
       await tester.tap(
@@ -253,6 +256,8 @@ void main() {
   ) async {
     final c = await pumped(tester, best: 42);
     expect(find.text('Рекорд: 42'), findsOneWidget);
+    expect(find.text('Как играть'), findsNothing);
+    expect(find.byTooltip('Как играть'), findsOneWidget);
     c.score = 99; // stale run state must reset on Play
     await tester.tap(find.text('Играть'));
     await tester.pump();

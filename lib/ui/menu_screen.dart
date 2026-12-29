@@ -47,6 +47,11 @@ class MenuScreen extends StatelessWidget {
     }
   }
 
+  void _showRules(BuildContext context) {
+    _click();
+    showDialog<void>(context: context, builder: (_) => const HowToPlayDialog());
+  }
+
   Future<void> _openSupport(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     bool opened;
@@ -66,6 +71,7 @@ class MenuScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final board = savedBoard;
     final resume = hasSavedGame && onContinue != null;
+    final introduceRules = !resume && best == 0;
     final height =
         MediaQuery.sizeOf(context).height -
         MediaQuery.paddingOf(context).vertical;
@@ -120,20 +126,15 @@ class MenuScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: IconButton(
-                        tooltip: l10n.howToPlay,
-                        icon: const Icon(Icons.help_outline_rounded),
-                        onPressed: () {
-                          _click();
-                          showDialog<void>(
-                            context: context,
-                            builder: (_) => const HowToPlayDialog(),
-                          );
-                        },
+                    if (!introduceRules)
+                      Align(
+                        alignment: Alignment.topRight,
+                        child: IconButton(
+                          tooltip: l10n.howToPlay,
+                          icon: const Icon(Icons.help_outline_rounded),
+                          onPressed: () => _showRules(context),
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 SizedBox(height: compact ? 4 : 8),
@@ -204,6 +205,14 @@ class MenuScreen extends StatelessWidget {
                     ),
                     child: Text(l10n.play),
                   ),
+                if (introduceRules) ...[
+                  SizedBox(height: compact ? 2 : 8),
+                  TextButton.icon(
+                    onPressed: () => _showRules(context),
+                    icon: const Icon(Icons.help_outline_rounded, size: 20),
+                    label: Text(l10n.howToPlay, textAlign: TextAlign.center),
+                  ),
+                ],
                 if (best > 0) ...[
                   SizedBox(height: compact ? 8 : 20),
                   Text(
@@ -214,7 +223,13 @@ class MenuScreen extends StatelessWidget {
                     ),
                   ),
                 ],
-                SizedBox(height: compact ? 12 : 32),
+                SizedBox(
+                  height: compact
+                      ? 12
+                      : introduceRules
+                      ? 16
+                      : 32,
+                ),
                 OutlinedButton.icon(
                   onPressed: () {
                     _click();
