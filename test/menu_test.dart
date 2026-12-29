@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:block_grid_app/game/game_controller.dart';
 import 'package:block_grid_app/game/settings_controller.dart';
 import 'package:block_grid_app/main.dart';
+import 'package:block_grid_app/ui/board_view.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_locale_helper.dart';
@@ -19,6 +21,71 @@ Future<GameController> pumped(WidgetTester tester, {int best = 0}) async {
 }
 
 void main() {
+  testWidgets(
+    'opening the rules preserves a saved game and shows a double clear',
+    (tester) async {
+      final game = await pumped(tester);
+      await game.newGame();
+      game.score = 76;
+      game.board[0] = 1;
+      await tester.pump();
+      await tester.tap(find.byTooltip('Как играть'));
+      await tester.pumpAndSettle();
+      final examples = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(BoardView),
+      );
+      expect(examples, findsNWidgets(2));
+      expect(tester.widget<BoardView>(examples.first).preview?.linesToClear, 2);
+      expect(find.text('+31'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Счёт: 76'), findsOneWidget);
+      expect(game.board[0], 1);
+      expect(game.piecesPlaced, 0);
+    },
+  );
+
+  testWidgets('rules scroll and close on narrow screens in every language', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final locale in const [
+      Locale('ru'),
+      Locale('en'),
+      Locale('pt'),
+      Locale('pt', 'BR'),
+      Locale('fr'),
+      Locale('es'),
+      Locale('de'),
+    ]) {
+      await tester.pumpWidget(
+        localizedApp(
+          locale: locale,
+          home: AppRoot(
+            key: ValueKey(locale),
+            controller: GameController(),
+            settings: AppSettingsController(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.help_outline_rounded));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$locale');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    }
+  });
+
   testWidgets('menu shows title and Play, hides best when 0', (tester) async {
     await pumped(tester);
     expect(find.text('Сетка блоков'), findsOneWidget);

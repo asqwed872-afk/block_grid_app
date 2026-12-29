@@ -1,5 +1,10 @@
 {
   "@@locale": "de",
+  "howToPlay": "Spielregeln",
+  "helpDrag": "Ziehe die Formen auf freie Felder. Sobald alle drei liegen, bekommst du neue.",
+  "helpLines": "Fülle eine Reihe oder Spalte, um sie zu entfernen. Jedes gesetzte Feld bringt 1 Punkt.",
+  "helpCombo": "Eine Linie bringt 10 Extrapunkte, zwei auf einmal 30. Entferne in mehreren Zügen hintereinander Linien, um den Bonus bis auf das Fünffache zu steigern.",
+  "helpEnd": "Blasse Formen passen gerade nicht. Das Spiel endet, wenn keine der übrigen Formen mehr passt.",
   "loadFailed": "Lokale Spieldaten konnten nicht geladen werden. Bitte versuche es erneut.",
   "settingsSaveFailed": "Einstellungen konnten nicht gespeichert werden.",
   "newRecord": "Neuer Rekord!",

@@ -6,6 +6,7 @@ import '../game/game_config.dart';
 import '../l10n/app_localizations.dart';
 import 'app_background.dart';
 import 'board_view.dart';
+import 'how_to_play_dialog.dart';
 import 'new_game_dialog.dart';
 
 typedef UrlOpener = Future<bool> Function(Uri uri);
@@ -74,38 +75,59 @@ class MenuScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (resume && board != null && board.any((cell) => cell >= 0))
-                  ExcludeSemantics(
-                    child: BoardView(
-                      board: board,
-                      size: 140,
-                      preview: null,
-                      animationsEnabled: false,
+                Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    if (resume &&
+                        board != null &&
+                        board.any((cell) => cell >= 0))
+                      ExcludeSemantics(
+                        child: BoardView(
+                          board: board,
+                          size: 140,
+                          preview: null,
+                          animationsEnabled: false,
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        width: 140,
+                        child: GridView.count(
+                          crossAxisCount: 3,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 6,
+                          crossAxisSpacing: 6,
+                          children: [
+                            for (var i = 0; i < 9; i++)
+                              if (i == 4)
+                                const SizedBox.shrink() // hollow center
+                              else
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: pieceColors[i % pieceColors.length],
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                          ],
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: IconButton(
+                        tooltip: l10n.howToPlay,
+                        icon: const Icon(Icons.help_outline_rounded),
+                        onPressed: () {
+                          _click();
+                          showDialog<void>(
+                            context: context,
+                            builder: (_) => const HowToPlayDialog(),
+                          );
+                        },
+                      ),
                     ),
-                  )
-                else
-                  SizedBox(
-                    width: 140,
-                    child: GridView.count(
-                      crossAxisCount: 3,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 6,
-                      crossAxisSpacing: 6,
-                      children: [
-                        for (var i = 0; i < 9; i++)
-                          if (i == 4)
-                            const SizedBox.shrink() // hollow center
-                          else
-                            Container(
-                              decoration: BoxDecoration(
-                                color: pieceColors[i % pieceColors.length],
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -147,6 +169,7 @@ class MenuScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
+                    key: const ValueKey('new-game'),
                     onPressed: () async {
                       _click();
                       if (await confirmNewGame(context, savedScore) &&

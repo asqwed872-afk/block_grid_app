@@ -10,6 +10,25 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get howToPlay => 'Comment jouer';
+
+  @override
+  String get helpDrag =>
+      'Faites glisser les pièces sur les cases libres. Placez les trois pour en recevoir de nouvelles.';
+
+  @override
+  String get helpLines =>
+      'Complétez une ligne ou une colonne pour l’effacer. Chaque case posée vaut 1 point.';
+
+  @override
+  String get helpCombo =>
+      'Une ligne rapporte 10 points de bonus, deux à la fois en rapportent 30. Effacez des lignes plusieurs coups de suite pour multiplier le bonus jusqu’à ×5.';
+
+  @override
+  String get helpEnd =>
+      'Les pièces estompées ne rentrent pas pour le moment. La partie se termine quand aucune pièce restante ne peut être placée.';
+
+  @override
   String get loadFailed =>
       'Impossible de charger les données locales du jeu. Réessayez.';
 

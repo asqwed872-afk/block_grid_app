@@ -10,6 +10,25 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get howToPlay => 'Como jogar';
+
+  @override
+  String get helpDrag =>
+      'Arrasta as peças para casas vazias. Coloca as três para receberes novas peças.';
+
+  @override
+  String get helpLines =>
+      'Completa uma fila ou coluna para a eliminar. Cada casa que ocupas vale 1 ponto.';
+
+  @override
+  String get helpCombo =>
+      'Uma linha dá 10 pontos extra e duas de uma vez dão 30. Elimina linhas em jogadas seguidas para multiplicares o bónus até 5 vezes.';
+
+  @override
+  String get helpEnd =>
+      'As peças esbatidas ainda não cabem. O jogo acaba quando nenhuma das peças restantes cabe.';
+
+  @override
   String get loadFailed =>
       'Não foi possível carregar os dados locais do jogo. Tenta novamente.';
 
@@ -295,6 +314,25 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get howToPlay => 'Como jogar';
+
+  @override
+  String get helpDrag =>
+      'Arraste as peças para as casas vazias. Coloque as três para receber novas peças.';
+
+  @override
+  String get helpLines =>
+      'Complete uma linha ou coluna para eliminá-la. Cada casa preenchida vale 1 ponto.';
+
+  @override
+  String get helpCombo =>
+      'Uma linha vale 10 pontos extras e duas de uma vez valem 30. Elimine linhas em jogadas seguidas para multiplicar o bônus em até 5 vezes.';
+
+  @override
+  String get helpEnd =>
+      'As peças apagadas ainda não cabem. A partida termina quando nenhuma das peças restantes cabe.';
 
   @override
   String get loadFailed =>

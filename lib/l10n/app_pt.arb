@@ -1,5 +1,10 @@
 {
   "@@locale": "pt",
+  "howToPlay": "Como jogar",
+  "helpDrag": "Arrasta as peças para casas vazias. Coloca as três para receberes novas peças.",
+  "helpLines": "Completa uma fila ou coluna para a eliminar. Cada casa que ocupas vale 1 ponto.",
+  "helpCombo": "Uma linha dá 10 pontos extra e duas de uma vez dão 30. Elimina linhas em jogadas seguidas para multiplicares o bónus até 5 vezes.",
+  "helpEnd": "As peças esbatidas ainda não cabem. O jogo acaba quando nenhuma das peças restantes cabe.",
   "loadFailed": "Não foi possível carregar os dados locais do jogo. Tenta novamente.",
   "settingsSaveFailed": "Não foi possível guardar as definições.",
   "newRecord": "Novo recorde!",

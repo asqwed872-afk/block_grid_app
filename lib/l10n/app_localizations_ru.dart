@@ -10,6 +10,25 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get howToPlay => 'Как играть';
+
+  @override
+  String get helpDrag =>
+      'Перетаскивайте фигуры на пустые клетки. Поставьте все три, чтобы получить новые.';
+
+  @override
+  String get helpLines =>
+      'Заполните ряд или столбец, чтобы очистить его. Каждая поставленная клетка даёт 1 очко.';
+
+  @override
+  String get helpCombo =>
+      'Одна линия даёт ещё 10 очков, две за ход — 30. Очищайте линии несколько ходов подряд, чтобы увеличить бонус до ×5.';
+
+  @override
+  String get helpEnd =>
+      'Для тусклых фигур пока нет места. Партия заканчивается, когда ни одну из оставшихся фигур поставить нельзя.';
+
+  @override
   String get loadFailed =>
       'Не удалось загрузить данные игры с устройства. Попробуйте ещё раз.';
 

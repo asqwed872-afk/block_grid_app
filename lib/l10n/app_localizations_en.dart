@@ -10,6 +10,25 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get howToPlay => 'How to play';
+
+  @override
+  String get helpDrag =>
+      'Drag pieces onto empty cells. Use all three to get a new set.';
+
+  @override
+  String get helpLines =>
+      'Fill a row or column to clear it. Each cell you place earns 1 point.';
+
+  @override
+  String get helpCombo =>
+      'One line adds 10 points. Two at once add 30. Clear lines on consecutive moves to multiply the bonus up to ×5.';
+
+  @override
+  String get helpEnd =>
+      'Dimmed pieces don’t fit yet. The game ends when none of the remaining pieces fit.';
+
+  @override
   String get loadFailed => 'Couldn’t load local game data. Please try again.';
 
   @override

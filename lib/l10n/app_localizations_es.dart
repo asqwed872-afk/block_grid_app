@@ -10,6 +10,25 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get howToPlay => 'Cómo jugar';
+
+  @override
+  String get helpDrag =>
+      'Arrastra las piezas a casillas vacías. Coloca las tres para recibir otras nuevas.';
+
+  @override
+  String get helpLines =>
+      'Completa una fila o columna para eliminarla. Cada casilla que ocupas vale 1 punto.';
+
+  @override
+  String get helpCombo =>
+      'Una línea suma 10 puntos extra y dos a la vez suman 30. Elimina líneas en turnos consecutivos para multiplicar el bonus hasta por 5.';
+
+  @override
+  String get helpEnd =>
+      'Las piezas atenuadas aún no caben. La partida termina cuando no cabe ninguna de las piezas restantes.';
+
+  @override
   String get loadFailed =>
       'No se pudieron cargar los datos locales del juego. Inténtalo de nuevo.';
 

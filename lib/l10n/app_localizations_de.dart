@@ -10,6 +10,25 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get howToPlay => 'Spielregeln';
+
+  @override
+  String get helpDrag =>
+      'Ziehe die Formen auf freie Felder. Sobald alle drei liegen, bekommst du neue.';
+
+  @override
+  String get helpLines =>
+      'Fülle eine Reihe oder Spalte, um sie zu entfernen. Jedes gesetzte Feld bringt 1 Punkt.';
+
+  @override
+  String get helpCombo =>
+      'Eine Linie bringt 10 Extrapunkte, zwei auf einmal 30. Entferne in mehreren Zügen hintereinander Linien, um den Bonus bis auf das Fünffache zu steigern.';
+
+  @override
+  String get helpEnd =>
+      'Blasse Formen passen gerade nicht. Das Spiel endet, wenn keine der übrigen Formen mehr passt.';
+
+  @override
   String get loadFailed =>
       'Lokale Spieldaten konnten nicht geladen werden. Bitte versuche es erneut.';
 

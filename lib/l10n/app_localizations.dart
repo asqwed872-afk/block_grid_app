@@ -107,6 +107,36 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @howToPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'How to play'**
+  String get howToPlay;
+
+  /// No description provided for @helpDrag.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag pieces onto empty cells. Use all three to get a new set.'**
+  String get helpDrag;
+
+  /// No description provided for @helpLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill a row or column to clear it. Each cell you place earns 1 point.'**
+  String get helpLines;
+
+  /// No description provided for @helpCombo.
+  ///
+  /// In en, this message translates to:
+  /// **'One line adds 10 points. Two at once add 30. Clear lines on consecutive moves to multiply the bonus up to ×5.'**
+  String get helpCombo;
+
+  /// No description provided for @helpEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Dimmed pieces don’t fit yet. The game ends when none of the remaining pieces fit.'**
+  String get helpEnd;
+
   /// No description provided for @loadFailed.
   ///
   /// In en, this message translates to:
