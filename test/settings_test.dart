@@ -1141,6 +1141,53 @@ void main() {
     );
   });
 
+  testWidgets(
+    'reset dialog shows the record and scrolls on a short phone with large text',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final code in ['ru', 'de', 'fr', 'pt_BR', 'pt', 'es', 'en']) {
+        final game = GameController()..best = 123456;
+        await tester.pumpWidget(
+          localizedApp(
+            locale: code == 'pt_BR' ? const Locale('pt', 'BR') : Locale(code),
+            home: SettingsScreen(
+              key: ValueKey(code),
+              game: game,
+              settings: AppSettingsController(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final icon = find.byIcon(Icons.delete_outline);
+        await tester.scrollUntilVisible(
+          icon,
+          280,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(icon);
+        await tester.pumpAndSettle();
+        await tester.tap(icon);
+        await tester.pumpAndSettle();
+        final dialog = find.byType(AlertDialog);
+        expect(
+          find.descendant(of: dialog, matching: find.textContaining('123456')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull, reason: code);
+        await tester.tap(
+          find.descendant(of: dialog, matching: find.byType(TextButton)),
+        );
+        await tester.pumpAndSettle();
+        expect(game.best, 123456);
+        expect(dialog, findsNothing);
+      }
+    },
+  );
+
   testWidgets('reset record cancel keeps best, confirm clears only best', (
     tester,
   ) async {
@@ -1205,6 +1252,9 @@ void main() {
     expect(c.best, 0);
     expect(bestStore.value, 0);
     expect(bestStore.cleared, isTrue);
+    await tester.tap(find.text('Сбросить рекорд'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(settingsStore.stored.hapticsEnabled, isFalse);
     expect(settingsStore.stored.animationsEnabled, isFalse);
     expect(settingsStore.stored.previewLinesEnabled, isFalse);

@@ -34,6 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   AppSettingsController get settings => widget.settings;
   GameAudio get audio => widget.audio;
   String? _pendingImport;
+  bool _resettingBest = false;
 
   Widget _importIcon(String key, IconData icon) => _pendingImport == key
       ? const SizedBox.square(
@@ -55,29 +56,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _confirmReset(BuildContext context) async {
+    if (_resettingBest || game.best == 0) return;
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.resetBestTitle),
-        content: Text(l10n.resetBestBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.cancel),
+    setState(() => _resettingBest = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: Text(l10n.resetBestTitle),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.bestValue(game.best),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(l10n.resetBestBody),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.reset),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && context.mounted) {
-      final cleared = await game.resetBest();
-      if (!cleared && context.mounted) {
-        _showMessage(context, l10n.bestResetFailed);
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.reset),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && context.mounted) {
+        final cleared = await game.resetBest();
+        if (!cleared && context.mounted) {
+          _showMessage(context, l10n.bestResetFailed);
+        }
       }
+    } finally {
+      if (mounted) setState(() => _resettingBest = false);
     }
   }
 
@@ -528,6 +548,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final l10n = AppLocalizations.of(context);
         final current = settings.settings;
         final scheme = Theme.of(context).colorScheme;
+        final canReset = game.best > 0 && !_resettingBest;
         return Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(
@@ -712,13 +733,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _sectionTitle(context, l10n.sectionData),
               ListTile(
-                leading: Icon(Icons.delete_outline, color: scheme.error),
+                enabled: canReset,
+                leading: Icon(
+                  Icons.delete_outline,
+                  color: canReset ? scheme.error : null,
+                ),
                 title: Text(
                   l10n.resetBest,
-                  style: TextStyle(color: scheme.error),
+                  style: TextStyle(color: canReset ? scheme.error : null),
                 ),
                 subtitle: Text(l10n.bestValue(game.best)),
-                onTap: () => _confirmReset(context),
+                onTap: canReset ? () => _confirmReset(context) : null,
               ),
               _sectionTitle(context, l10n.sectionAbout),
               ListTile(
