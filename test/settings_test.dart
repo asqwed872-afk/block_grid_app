@@ -508,6 +508,24 @@ void main() {
       expect(result.height, 1);
     });
 
+    test('background import recognizes the file contents and flattens transparency', () {
+      final source = img.Image(width: 32, height: 16, numChannels: 4);
+      img.fill(source, color: img.ColorRgba8(255, 0, 0, 0));
+      for (final bytes in [img.encodePng(source), img.encodeWebP(source)]) {
+        final picture = img.decodeJpg(
+          MediaImportService.prepareBackgroundBytes(bytes),
+        )!;
+        final center = picture.getPixel(16, 8);
+        expect(center.r, closeTo(0x17, 3));
+        expect(center.g, closeTo(0x23, 3));
+        expect(center.b, closeTo(0x2B, 3));
+      }
+      expect(
+        () => MediaImportService.prepareBackgroundBytes(img.encodeBmp(source)),
+        throwsA(isA<MediaImportException>()),
+      );
+    });
+
     test(
       'media import validates audio headers and background images',
       () async {

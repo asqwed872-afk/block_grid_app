@@ -61,7 +61,12 @@ class MediaImportService {
     }
     img.Image? decoded;
     try {
-      final decoder = img.findDecoderForData(bytes);
+      // The file picker filters names. Only probe the formats offered in the UI.
+      final decoder = <img.Decoder>[
+        img.JpegDecoder(),
+        img.PngDecoder(),
+        img.WebPDecoder(),
+      ].where((candidate) => candidate.isValidFile(bytes)).firstOrNull;
       if (decoder == null) {
         throw const MediaImportException(MediaImportError.invalidFile);
       }
@@ -72,7 +77,7 @@ class MediaImportService {
       if (info.width * info.height > maxBackgroundPixels) {
         throw const MediaImportException(MediaImportError.tooLarge);
       }
-      decoded = decoder.decode(bytes, frame: 0);
+      decoded = decoder.decodeFrame(0);
     } on MediaImportException {
       rethrow;
     } catch (_) {
@@ -104,6 +109,9 @@ class MediaImportService {
       }
       // The game needs only the picture, not location or camera metadata.
       output.exif = img.ExifData();
+      // The background copy is JPEG. Flatten transparency onto the dark
+      // game surface instead of the JPEG encoder's default white.
+      output.backgroundColor = img.ColorRgb8(0x17, 0x23, 0x2B);
       return img.encodeJpg(output, quality: 82);
     } catch (_) {
       throw const MediaImportException(MediaImportError.invalidFile);
