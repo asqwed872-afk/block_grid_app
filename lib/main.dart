@@ -379,17 +379,11 @@ class _AppRootState extends State<AppRoot> {
         },
       );
     }
-    return PopScope<void>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _returnToMenu();
-      },
-      child: GameScreen(
-        controller: widget.controller,
-        settings: widget.settings,
-        audio: widget.audio,
-        onMenu: _returnToMenu,
-      ),
+    return GameScreen(
+      controller: widget.controller,
+      settings: widget.settings,
+      audio: widget.audio,
+      onMenu: _returnToMenu,
     );
   }
 }

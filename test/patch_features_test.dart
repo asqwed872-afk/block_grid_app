@@ -652,6 +652,51 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    for (final systemBack in [false, true]) {
+      testWidgets(
+        '${systemBack ? "Android Back" : "Menu"} cancels a held piece before the next frame',
+        (tester) async {
+          final store = FakeGameSnapshotStore();
+          final game = GameController(gameStore: store);
+          await game.newGame();
+          game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+          await tester.pumpWidget(
+            localizedApp(
+              home: AppRoot(
+                controller: game,
+                settings: AppSettingsController(),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Продолжить'));
+          await tester.pumpAndSettle();
+          final rect = tester.getRect(find.byType(BoardView));
+          final cell = rect.width / 8;
+          final drag = await tester.startGesture(
+            tester.getCenter(find.byType(PieceCells).first),
+          );
+          await drag.moveTo(rect.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+          await tester.pump();
+          expect(
+            tester.widget<BoardView>(find.byType(BoardView)).preview?.valid,
+            isTrue,
+          );
+          if (systemBack) {
+            await tester.binding.handlePopRoute();
+          } else {
+            await tester.tap(find.text('В меню'));
+          }
+          // Android can dispatch both releases before Flutter draws the menu.
+          await drag.up();
+          await tester.pumpAndSettle();
+          expect(find.text('Продолжить'), findsOneWidget);
+          expect(game.piecesPlaced, 0);
+          expect(store.stored?.piecesPlaced, 0);
+          expect(store.stored?.tray.first?.defId, 'E01');
+        },
+      );
+    }
+
     testWidgets('a losing move replaces the board and removes Continue', (
       tester,
     ) async {

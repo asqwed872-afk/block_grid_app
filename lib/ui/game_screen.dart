@@ -331,6 +331,8 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _returnToMenu() {
+    // Both releases can arrive before the menu replaces this screen.
+    _discardGesture();
     _playClick();
     widget.onMenu?.call();
   }
@@ -484,6 +486,17 @@ class _GameScreenState extends State<GameScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.onMenu == null) return _content();
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _returnToMenu();
+      },
+      child: _content(),
+    );
+  }
+
+  Widget _content() {
     return AnimatedBuilder(
       animation: Listenable.merge([_c, widget.settings]),
       builder: (context, _) {
