@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../audio/game_audio.dart';
 import '../game/game_controller.dart';
+import '../game/game_config.dart';
 import '../game/models.dart';
 import '../game/settings_controller.dart';
 import '../l10n/app_localizations.dart';
@@ -48,6 +49,20 @@ class _GameScreenState extends State<GameScreen>
   int? _dragSlot;
   final _ghostTopLeft = ValueNotifier(Offset.zero); // in stack coordinates
   PlacementPreview? _preview;
+  double get _dragOpacity {
+    final preview = _preview;
+    if (preview == null) return 0.9;
+    if (preview.valid) return 0.38;
+    final overlapsBoard = preview.cells.any(
+      (cell) =>
+          cell.$1 >= 0 &&
+          cell.$1 < GameConfig.boardSize &&
+          cell.$2 >= 0 &&
+          cell.$2 < GameConfig.boardSize,
+    );
+    return overlapsBoard ? 0.2 : 0.9;
+  }
+
   double _cellSize = 40;
   double _trayHeight = 132;
   bool _showPopup = false;
@@ -416,6 +431,7 @@ class _GameScreenState extends State<GameScreen>
         }
         final l10n = AppLocalizations.of(context);
         final scheme = Theme.of(context).colorScheme;
+        final dragged = _dragSlot == null ? null : _c.tray[_dragSlot!];
         return Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(
@@ -513,7 +529,7 @@ class _GameScreenState extends State<GameScreen>
                               constraints.maxHeight - _trayHeight - 8,
                             ),
                           );
-                          _cellSize = size / 8;
+                          _cellSize = size / GameConfig.boardSize;
                           final slotWidth = constraints.maxWidth / 3;
                           return Column(
                             children: [
@@ -525,6 +541,10 @@ class _GameScreenState extends State<GameScreen>
                                       board: _c.board,
                                       size: size,
                                       preview: _preview,
+                                      previewColor: dragged == null
+                                          ? null
+                                          : pieceColors[dragged.colorIndex %
+                                                pieceColors.length],
                                       placedCells: _c.lastPlacedCells,
                                       clearedRows: _c.lastClearedRows,
                                       clearedCols: _c.lastClearedCols,
@@ -557,7 +577,7 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ],
                 ),
-                if (_dragSlot != null && _c.tray[_dragSlot!] != null)
+                if (dragged != null)
                   ValueListenableBuilder<Offset>(
                     valueListenable: _ghostTopLeft,
                     builder: (_, offset, child) => Positioned(
@@ -567,10 +587,10 @@ class _GameScreenState extends State<GameScreen>
                     ),
                     child: IgnorePointer(
                       child: PieceCells(
-                        def: _c.tray[_dragSlot!]!.def,
+                        def: dragged.def,
                         cellSize: _cellSize,
-                        colorIndex: _c.tray[_dragSlot!]!.colorIndex,
-                        opacity: 0.9,
+                        colorIndex: dragged.colorIndex,
+                        opacity: _dragOpacity,
                       ),
                     ),
                   ),

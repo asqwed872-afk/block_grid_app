@@ -63,6 +63,7 @@ class BoardView extends StatelessWidget {
   final List<int> board;
   final double size;
   final PlacementPreview? preview;
+  final Color? previewColor;
 
   /// v2 animation inputs: cells of the last placement pop in, and
   /// cleared rows/cols flash then fade (keyed by [placementSeq]).
@@ -81,6 +82,7 @@ class BoardView extends StatelessWidget {
     required this.board,
     required this.size,
     required this.preview,
+    this.previewColor,
     this.placedCells = const {},
     this.clearedRows = const {},
     this.clearedCols = const {},
@@ -182,10 +184,27 @@ class BoardView extends StatelessWidget {
                         color: (clearRows.contains(r) || clearCols.contains(c))
                             ? const Color(0xFFFFF59D)
                             : (valid
-                                  ? const Color(0xAA69F0AE)
+                                  ? previewColor ?? const Color(0xAA69F0AE)
                                   : const Color(0xAAFF5252)),
+                        border: Border.all(
+                          width: 2,
+                          color: valid
+                              ? (Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.white
+                                    : const Color(0xFF12574C))
+                              : const Color(0xFF8A2024),
+                        ),
                         borderRadius: BorderRadius.circular(cell * 0.18),
                       ),
+                      child: !valid && board[r * 8 + c] != -1
+                          ? Center(
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: cell * 0.75,
+                                color: const Color(0xFF381215),
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ),

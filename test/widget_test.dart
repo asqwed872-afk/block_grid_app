@@ -12,6 +12,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  testWidgets(
+    'red pieces leave the occupied cell visible until the drag moves away',
+    (tester) async {
+      final game = GameController(rng: Random(1));
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E06'), 3);
+      game.board[2] = 3;
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(controller: game, settings: AppSettingsController()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final board = tester.getRect(find.byType(BoardView));
+      final cell = board.width / 8;
+      final pieces = find.byType(PieceCells);
+      final finger = await tester.startGesture(tester.getCenter(pieces.first));
+      await finger.moveTo(board.topLeft + Offset(3 * cell, 2 * cell + 80));
+      await tester.pump();
+      expect(tester.widget<PieceCells>(pieces.last).opacity, lessThan(0.5));
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      await finger.moveBy(Offset(cell, 0));
+      await tester.pump();
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(game.lastPlacedCells, {(0, 3), (0, 4), (1, 3), (1, 4)});
+      expect(game.board[2], 3);
+    },
+  );
+
   testWidgets('moving inside one cell and returning a piece reuse the board', (
     tester,
   ) async {

@@ -11,6 +11,36 @@ Color _colorOf(WidgetTester tester, Key key) {
 }
 
 void main() {
+  testWidgets('only occupied cells get a collision mark without animations', (
+    tester,
+  ) async {
+    final board = List.filled(64, -1)..[2] = 3;
+    const preview = PlacementPreview(
+      valid: false,
+      anchorRow: 0,
+      anchorCol: 2,
+      cells: {(0, 2), (0, 3)},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BoardView(
+            board: board,
+            size: 320,
+            preview: preview,
+            animationsEnabled: false,
+            previewLinesEnabled: false,
+          ),
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(
+      tester.getCenter(find.byIcon(Icons.close_rounded)),
+      tester.getCenter(find.byKey(const ValueKey('preview-piece-0-2'))),
+    );
+  });
+
   testWidgets('preview highlights entire would-clear row and column', (
     tester,
   ) async {
