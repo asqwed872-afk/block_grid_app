@@ -153,6 +153,9 @@ class _GameScreenState extends State<GameScreen>
   }
 
   GameController get _c => widget.controller;
+  bool get _animationsEnabled =>
+      widget.settings.animationsEnabled &&
+      !MediaQuery.disableAnimationsOf(context);
 
   Offset? _toStackLocal(Offset global) {
     final box = _stackKey.currentContext?.findRenderObject() as RenderBox?;
@@ -211,7 +214,7 @@ class _GameScreenState extends State<GameScreen>
   );
 
   void _startReturn(int slot, Offset from) {
-    if (!widget.settings.animationsEnabled) return;
+    if (!_animationsEnabled) return;
     final piece = _c.tray[slot];
     final slotBox =
         _slotKeys[slot].currentContext?.findRenderObject() as RenderBox?;
@@ -404,7 +407,7 @@ class _GameScreenState extends State<GameScreen>
         ),
       ),
     );
-    if (estimate != null || !widget.settings.animationsEnabled) return badge;
+    if (estimate != null || !_animationsEnabled) return badge;
     return TweenAnimationBuilder<double>(
       key: ValueKey(_c.placementSeq),
       tween: Tween(begin: 0.8, end: 1),
@@ -465,7 +468,7 @@ class _GameScreenState extends State<GameScreen>
         if (_c.gameOver) {
           return RunSummaryScreen(
             game: _c,
-            animationsEnabled: widget.settings.animationsEnabled,
+            animationsEnabled: _animationsEnabled,
             onPlayAgain: _startNewGame,
             onMenu: widget.onMenu == null ? null : _returnToMenu,
           );
@@ -588,8 +591,7 @@ class _GameScreenState extends State<GameScreen>
                                       clearedRows: _c.lastClearedRows,
                                       clearedCols: _c.lastClearedCols,
                                       placementSeq: _c.placementSeq,
-                                      animationsEnabled:
-                                          widget.settings.animationsEnabled,
+                                      animationsEnabled: _animationsEnabled,
                                       previewLinesEnabled:
                                           widget.settings.previewLinesEnabled,
                                     ),
@@ -633,7 +635,8 @@ class _GameScreenState extends State<GameScreen>
                       ),
                     ),
                   ),
-                if (_returnPiece != null &&
+                if (_animationsEnabled &&
+                    _returnPiece != null &&
                     _returnFrom != null &&
                     _returnTo != null)
                   _returnAnimation(_returnPiece!, _returnFrom!, _returnTo!),
@@ -684,7 +687,7 @@ class _GameScreenState extends State<GameScreen>
     final delayMs = slot * 60;
     final totalMs = delayMs + 150;
     final Widget trayChild;
-    if (widget.settings.animationsEnabled) {
+    if (_animationsEnabled) {
       trayChild = TweenAnimationBuilder<double>(
         key: ValueKey('tray-${_c.traySeq}-$slot-${piece.def.id}'),
         tween: Tween(begin: 0.0, end: 1.0),

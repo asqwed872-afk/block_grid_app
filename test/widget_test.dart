@@ -12,6 +12,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  testWidgets(
+    'system reduced motion keeps static hints and the saved preference',
+    (tester) async {
+      final game = GameController(rng: Random(1));
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+      game.board.fillRange(1, 8, 2);
+      final settings = AppSettingsController();
+      Widget screen(bool reduce) => localizedApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+            disableAnimations: reduce,
+            size: const Size(360, 720),
+          ),
+          child: GameScreen(controller: game, settings: settings),
+        ),
+      );
+      await tester.pumpWidget(screen(true));
+      final board = find.byType(BoardView);
+      final pieces = find.byType(PieceCells);
+      expect(tester.widget<BoardView>(board).animationsEnabled, isFalse);
+      expect(settings.animationsEnabled, isTrue);
+      expect(
+        find.ancestor(
+          of: pieces,
+          matching: find.byType(TweenAnimationBuilder<double>),
+        ),
+        findsNothing,
+      );
+      final rect = tester.getRect(board);
+      final cell = rect.width / 8;
+      final finger = await tester.startGesture(tester.getCenter(pieces.first));
+      await finger.moveTo(rect.topLeft + Offset(cell / 2, cell + 80));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('preview-line-0-1')), findsOneWidget);
+      expect(find.text('+11'), findsOneWidget);
+      await finger.cancel();
+      await tester.pump();
+      expect(pieces, findsNWidgets(3));
+      await tester.pumpWidget(screen(false));
+      expect(tester.widget<BoardView>(board).animationsEnabled, isTrue);
+      await tester.pumpWidget(screen(true));
+      game.gameOver = true;
+      game.notifyListeners();
+      await tester.pump();
+      expect(
+        find.ancestor(
+          of: find.text('Итоги забега'),
+          matching: find.byType(TweenAnimationBuilder<double>),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Играть снова'), findsOneWidget);
+      expect(settings.animationsEnabled, isTrue);
+    },
+  );
+
   for (final resize in [false, true]) {
     testWidgets(
       '${resize ? "resize" : "backgrounding"} cancels the drag without placing on release',

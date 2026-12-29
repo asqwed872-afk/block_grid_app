@@ -649,7 +649,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 initiallyExpanded: GameSoundAction.values.any(
                   (action) => _customSoundPath(action).isNotEmpty,
                 ),
-                expansionAnimationStyle: current.animationsEnabled
+                expansionAnimationStyle:
+                    current.animationsEnabled &&
+                        !MediaQuery.disableAnimationsOf(context)
                     ? null
                     : AnimationStyle.noAnimation,
                 leading: const Icon(Icons.library_music_outlined),
