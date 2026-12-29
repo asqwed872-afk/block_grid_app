@@ -12,6 +12,66 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_locale_helper.dart';
 
 void main() {
+  for (final resize in [false, true]) {
+    testWidgets(
+      '${resize ? "resize" : "backgrounding"} cancels the drag without placing on release',
+      (tester) async {
+        final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+        lifecycle(AppLifecycleState.resumed);
+        addTearDown(() => lifecycle(AppLifecycleState.resumed));
+        tester.view.physicalSize = const Size(360, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final game = GameController(rng: Random(1));
+        await game.newGame();
+        game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+        await tester.pumpWidget(
+          localizedApp(
+            home: GameScreen(
+              controller: game,
+              settings: AppSettingsController(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final board = find.byType(BoardView);
+        final pieces = find.byType(PieceCells);
+        Future<TestGesture> start() async {
+          final finger = await tester.startGesture(
+            tester.getCenter(pieces.first),
+          );
+          final rect = tester.getRect(board);
+          final cell = rect.width / 8;
+          await finger.moveTo(rect.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+          await tester.pump();
+          expect(tester.widget<BoardView>(board).preview?.valid, isTrue);
+          return finger;
+        }
+
+        final first = await start();
+        if (resize) {
+          tester.view.physicalSize = const Size(320, 520);
+        } else {
+          lifecycle(AppLifecycleState.inactive);
+          lifecycle(AppLifecycleState.paused);
+          await tester.pump(const Duration(seconds: 20));
+          lifecycle(AppLifecycleState.resumed);
+        }
+        await tester.pump();
+        expect(tester.widget<BoardView>(board).preview, isNull);
+        expect(pieces, findsNWidgets(3));
+        await first.up();
+        expect(game.piecesPlaced, 0);
+        expect(game.tray.first?.def.id, 'E01');
+        final next = await start();
+        await next.up();
+        await tester.pumpAndSettle();
+        expect(game.lastPlacedCells, {(1, 1)});
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets(
     'red pieces leave the occupied cell visible until the drag moves away',
     (tester) async {

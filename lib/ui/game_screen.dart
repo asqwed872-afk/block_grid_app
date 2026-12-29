@@ -112,13 +112,37 @@ class _GameScreenState extends State<GameScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _syncTimer(state);
     if (state != AppLifecycleState.resumed) {
-      // Discard the preview so a pointer-up after resume cannot place a piece.
-      _endDrag(place: false);
+      _discardGesture();
     }
   }
 
   @override
+  void didChangeMetrics() {
+    // A window resize makes both the last anchor and return coordinates stale.
+    _discardGesture();
+  }
+
+  void _discardGesture() {
+    if (_contact == null && _returnPiece == null) return;
+    setState(() {
+      _contact = null;
+      _dragSlot = null;
+      _preview = null;
+      _stopReturn();
+    });
+  }
+
+  void _stopReturn() {
+    _returnCtrl.stop();
+    _returnPiece = null;
+    _returnFrom = null;
+    _returnTo = null;
+    _returnSlot = null;
+  }
+
+  @override
   void dispose() {
+    _contact = null;
     WidgetsBinding.instance.removeObserver(this);
     _runTimer?.cancel();
     _popupTimer?.cancel();
@@ -145,7 +169,7 @@ class _GameScreenState extends State<GameScreen>
     if (piece == null) return;
     final local = _toStackLocal(event.position);
     final boardBox = _boardKey.currentContext?.findRenderObject() as RenderBox?;
-    if (local == null || boardBox == null) return;
+    if (local == null || boardBox == null || _cellSize <= 0) return;
 
     final ghost = Offset(
       local.dx - piece.def.width * _cellSize / 2,
@@ -169,11 +193,7 @@ class _GameScreenState extends State<GameScreen>
         _dragSlot = slot;
         _popupTimer?.cancel();
         _showPopup = false;
-        _returnCtrl.stop();
-        _returnPiece = null;
-        _returnFrom = null;
-        _returnTo = null;
-        _returnSlot = null;
+        _stopReturn();
       }
       _preview = _c.previewAt(slot, anchorRow, anchorCol);
     });
@@ -271,17 +291,8 @@ class _GameScreenState extends State<GameScreen>
   void _startNewGame() {
     _playClick();
     _popupTimer?.cancel();
-    setState(() {
-      _returnCtrl.stop();
-      _showPopup = false;
-      _contact = null;
-      _returnPiece = null;
-      _returnFrom = null;
-      _returnTo = null;
-      _returnSlot = null;
-      _dragSlot = null;
-      _preview = null;
-    });
+    _discardGesture();
+    setState(() => _showPopup = false);
     unawaited(_c.newGame());
     _syncTimer(WidgetsBinding.instance.lifecycleState);
   }
@@ -688,7 +699,12 @@ class _GameScreenState extends State<GameScreen>
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: (event) {
-          if (event.buttons != kPrimaryButton) return;
+          final state = WidgetsBinding.instance.lifecycleState;
+          if (event.buttons != kPrimaryButton ||
+              _confirmingRestart ||
+              (state != null && state != AppLifecycleState.resumed)) {
+            return;
+          }
           _contact ??= (pointer: event.pointer, start: event.position);
         },
         onPointerMove: (event) => _onDragUpdate(slot, event),
