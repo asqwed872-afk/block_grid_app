@@ -166,23 +166,22 @@ void main() {
       ),
     );
 
-    for (var c = 0; c < 8; c++) {
-      expect(
-        find.byKey(ValueKey('preview-line-1-$c')),
-        findsOneWidget,
-        reason: 'row 1 cell $c highlighted',
-      );
-    }
+    final lines = find.byKey(const ValueKey('preview-lines'));
+    const lineColor = Color(0x66FFF59D);
+    final pattern = paints;
     for (var r = 0; r < 8; r++) {
-      expect(
-        find.byKey(ValueKey('preview-line-$r-0')),
-        findsOneWidget,
-        reason: 'column 0 cell $r highlighted',
-      );
+      for (var c = 0; c < (r == 1 ? 8 : 1); c++) {
+        pattern.rrect(
+          rrect: RRect.fromRectAndRadius(
+            Rect.fromLTWH(c * 40 + 1.5, r * 40 + 1.5, 37, 37),
+            Radius.circular(40 * 0.18),
+          ),
+          color: lineColor,
+        );
+      }
     }
-    expect(find.byKey(const ValueKey('preview-line-2-3')), findsNothing);
-
-    final lineColor = _colorOf(tester, const ValueKey('preview-line-1-3'));
+    expect(lines, pattern);
+    expect(lines, paintsExactlyCountTimes(#drawRRect, 15));
     final pieceColor = _colorOf(tester, const ValueKey('preview-piece-1-0'));
     expect(pieceColor, const Color(0xFFFFF59D));
     expect(pieceColor.a, greaterThan(lineColor.a));
@@ -212,8 +211,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byKey(const ValueKey('preview-line-1-3')), findsNothing);
-    expect(find.byKey(const ValueKey('preview-line-2-0')), findsNothing);
+    expect(find.byKey(const ValueKey('preview-lines')), findsNothing);
     expect(find.byKey(const ValueKey('preview-piece-1-0')), findsOneWidget);
     expect(
       _colorOf(tester, const ValueKey('preview-piece-1-0')),
@@ -336,7 +334,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byKey(const ValueKey('preview-line-0-0')), findsNothing);
+    expect(find.byKey(const ValueKey('preview-lines')), findsNothing);
     expect(find.byKey(const ValueKey('preview-piece-0-0')), findsOneWidget);
   });
 }

@@ -73,15 +73,8 @@ class _PiecePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (cell <= 3) return;
     final paint = Paint()..color = color;
-    final radius = Radius.circular(cell * 0.18);
     for (final (row, col) in def.cells) {
-      final rect = Rect.fromLTWH(
-        col * cell + 1.5,
-        row * cell + 1.5,
-        cell - 3,
-        cell - 3,
-      );
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), paint);
+      canvas.drawRRect(_tileRect(row, col, cell), paint);
     }
   }
 
@@ -91,6 +84,11 @@ class _PiecePainter extends CustomPainter {
       cell != oldDelegate.cell ||
       color != oldDelegate.color;
 }
+
+RRect _tileRect(int row, int col, double cell) => RRect.fromRectAndRadius(
+  Rect.fromLTWH(col * cell + 1.5, row * cell + 1.5, cell - 3, cell - 3),
+  Radius.circular(cell * 0.18),
+);
 
 /// The 8x8 board with drag preview highlighting.
 class BoardView extends StatelessWidget {
@@ -175,25 +173,12 @@ class BoardView extends StatelessWidget {
             ),
           // Preview whole lines that would clear, under the piece cells.
           if (clearRows.isNotEmpty || clearCols.isNotEmpty)
-            for (var r = 0; r < 8; r++)
-              for (var c = 0; c < 8; c++)
-                if (clearRows.contains(r) || clearCols.contains(c))
-                  Positioned(
-                    key: ValueKey('preview-line-$r-$c'),
-                    left: c * cell,
-                    top: r * cell,
-                    width: cell,
-                    height: cell,
-                    child: Padding(
-                      padding: const EdgeInsets.all(1.5),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: const Color(0x66FFF59D),
-                          borderRadius: BorderRadius.circular(cell * 0.18),
-                        ),
-                      ),
-                    ),
-                  ),
+            Positioned.fill(
+              child: CustomPaint(
+                key: const ValueKey('preview-lines'),
+                painter: _LinePreviewPainter(clearRows, clearCols),
+              ),
+            ),
           if (preview != null)
             for (final (r, c) in previewCells)
               if (r >= 0 && r < 8 && c >= 0 && c < 8)
@@ -257,6 +242,31 @@ class BoardView extends StatelessWidget {
       builder: (_, scale, _) => frame(scale),
     );
   }
+}
+
+class _LinePreviewPainter extends CustomPainter {
+  const _LinePreviewPainter(this.rows, this.cols);
+  final Set<int> rows;
+  final Set<int> cols;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / 8;
+    if (cell <= 3) return;
+    final paint = Paint()..color = const Color(0x66FFF59D);
+    // Intersections get the same translucent overlay as every other cell.
+    for (var r = 0; r < 8; r++) {
+      for (var c = 0; c < 8; c++) {
+        if (rows.contains(r) || cols.contains(c)) {
+          canvas.drawRRect(_tileRect(r, c, cell), paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePreviewPainter oldDelegate) =>
+      !setEquals(rows, oldDelegate.rows) || !setEquals(cols, oldDelegate.cols);
 }
 
 class _TilePainter extends CustomPainter {

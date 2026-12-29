@@ -234,7 +234,7 @@ void main() {
         rect.topLeft + Offset(cell / 2, cell + dragLift(tester)),
       );
       await tester.pump();
-      expect(find.byKey(const ValueKey('preview-line-0-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('preview-lines')), findsOneWidget);
       expect(find.text('+11'), findsOneWidget);
       await finger.cancel();
       await tester.pump();
