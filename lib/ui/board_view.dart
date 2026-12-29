@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart';
 
 import '../game/game_controller.dart';
@@ -108,15 +109,9 @@ class BoardView extends StatelessWidget {
       height: size,
       child: Stack(
         children: [
-          for (var r = 0; r < 8; r++)
-            for (var c = 0; c < 8; c++)
-              Positioned(
-                left: c * cell,
-                top: r * cell,
-                width: cell,
-                height: cell,
-                child: _boardCell(r, c, cell, emptyCellColor),
-              ),
+          Positioned.fill(
+            child: RepaintBoundary(child: _tiles(emptyCellColor)),
+          ),
           // One short animation for all lines, including intersections.
           if (animationsEnabled &&
               (clearedRows.isNotEmpty || clearedCols.isNotEmpty))
@@ -209,32 +204,70 @@ class BoardView extends StatelessWidget {
     );
   }
 
-  Widget _boardCell(int r, int c, double cell, Color emptyCellColor) {
-    final filled = board[r * 8 + c] != -1;
-    final box = Padding(
-      padding: const EdgeInsets.all(1.5),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: filled
-              ? pieceColors[board[r * 8 + c] % pieceColors.length]
-              : emptyCellColor,
-          borderRadius: BorderRadius.circular(cell * 0.18),
-        ),
-      ),
+  Widget _tiles(Color emptyCellColor) {
+    // The controller mutates its board in place. Keep a snapshot so a move
+    // can be distinguished from a preview change by the painter.
+    final tiles = List<int>.of(board, growable: false);
+    Widget frame(double scale) => CustomPaint(
+      key: const ValueKey('board-tiles'),
+      painter: _TilePainter(tiles, emptyCellColor, placedCells, scale),
     );
-    if (!animationsEnabled || !filled || !placedCells.contains((r, c))) {
-      return box;
+    if (!animationsEnabled ||
+        !placedCells.any((p) => tiles[p.$1 * 8 + p.$2] != -1)) {
+      return frame(1);
     }
-    // Subtle placement pop: 0.85 -> 1.0 in 150 ms, no bounce.
     return TweenAnimationBuilder<double>(
-      key: ValueKey('pop-$placementSeq-$r-$c'),
+      key: ValueKey('pop-$placementSeq'),
       tween: Tween(begin: 0.85, end: 1),
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOut,
-      builder: (context, t, child) => Transform.scale(scale: t, child: child),
-      child: box,
+      builder: (_, scale, _) => frame(scale),
     );
   }
+}
+
+class _TilePainter extends CustomPainter {
+  const _TilePainter(this.tiles, this.emptyColor, this.placed, this.scale);
+
+  final List<int> tiles;
+  final Color emptyColor;
+  final Set<Cell> placed;
+  final double scale;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / 8;
+    if (cell <= 3) return;
+    final brush = Paint();
+    for (var r = 0; r < 8; r++) {
+      for (var c = 0; c < 8; c++) {
+        final value = tiles[r * 8 + c];
+        brush.color = value < 0
+            ? emptyColor
+            : pieceColors[value % pieceColors.length];
+        final factor = scale < 1 && value >= 0 && placed.contains((r, c))
+            ? scale
+            : 1.0;
+        final extent = (cell - 3) * factor;
+        final rect = Rect.fromCenter(
+          center: Offset((c + 0.5) * cell, (r + 0.5) * cell),
+          width: extent,
+          height: extent,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.18 * factor)),
+          brush,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TilePainter oldDelegate) =>
+      scale != oldDelegate.scale ||
+      emptyColor != oldDelegate.emptyColor ||
+      (scale < 1 && !setEquals(placed, oldDelegate.placed)) ||
+      !listEquals(tiles, oldDelegate.tiles);
 }
 
 class _ClearPainter extends CustomPainter {

@@ -11,6 +11,50 @@ Color _colorOf(WidgetTester tester, Key key) {
 }
 
 void main() {
+  testWidgets(
+    'base tiles repaint for moves and themes but not a drag preview',
+    (tester) async {
+      final board = List.filled(64, -1);
+      Future<CustomPainter> draw({
+        PlacementPreview? preview,
+        bool dark = false,
+      }) async {
+        await tester.pumpWidget(
+          Theme(
+            data: dark ? ThemeData.dark() : ThemeData.light(),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(
+                child: BoardView(board: board, size: 320, preview: preview),
+              ),
+            ),
+          ),
+        );
+        return tester
+            .widget<CustomPaint>(find.byKey(const ValueKey('board-tiles')))
+            .painter!;
+      }
+
+      final initial = await draw();
+      final drag = await draw(
+        preview: const PlacementPreview(
+          valid: true,
+          anchorRow: 0,
+          anchorCol: 0,
+          cells: {(0, 0)},
+        ),
+      );
+      expect(drag.shouldRepaint(initial), isFalse);
+      board[0] = 2;
+      final after = await draw();
+      expect(after.shouldRepaint(drag), isTrue);
+      final night = await draw(dark: true);
+      expect(night.shouldRepaint(after), isTrue);
+      board[0] = -1;
+      expect((await draw(dark: true)).shouldRepaint(night), isTrue);
+    },
+  );
+
   testWidgets('only occupied cells get a collision mark without animations', (
     tester,
   ) async {
