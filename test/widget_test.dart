@@ -561,6 +561,39 @@ void main() {
     });
   }
 
+  testWidgets(
+    'a record trophy appears only above the previous best and never shifts play',
+    (tester) async {
+      final game = GameController(rng: Random(1))..best = 1;
+      await game.newGame();
+      game.tray = [
+        for (var i = 0; i < 3; i++) TrayPiece(PieceCatalog.byId('E01'), i),
+      ];
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(controller: game, settings: AppSettingsController()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final trophy = find.byIcon(Icons.emoji_events_rounded);
+      final board = tester.getRect(find.byType(BoardView));
+      expect(trophy, findsNothing);
+      expect(game.place(0, 0, 0), isTrue);
+      await tester.pumpAndSettle();
+      expect(trophy, findsNothing);
+      expect(game.place(1, 1, 1), isTrue);
+      await tester.pumpAndSettle();
+      expect(trophy, findsOneWidget);
+      expect(find.bySemanticsLabel('Новый рекорд! 2'), findsOneWidget);
+      expect(tester.getRect(find.byType(BoardView)), board);
+      await game.newGame();
+      await tester.pumpAndSettle();
+      expect(trophy, findsNothing);
+      expect(game.best, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('shows score, best, restart and board', (tester) async {
     await tester.pumpWidget(
       localizedApp(

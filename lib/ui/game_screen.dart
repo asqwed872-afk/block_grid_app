@@ -510,38 +510,60 @@ class _GameScreenState extends State<GameScreen>
     child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
   );
 
-  Widget _scoreColumn(String label, int value, Color color) {
+  Widget _scoreColumn(
+    String label,
+    int value,
+    Color color, {
+    required String semanticLabel,
+    bool record = false,
+  }) {
     return Expanded(
-      child: Column(
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 22),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 13,
+      child: Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: semanticLabel,
+        child: Column(
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 22),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (record) ...[
+                      Icon(Icons.emoji_events_rounded, size: 14, color: color),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: record
+                            ? color
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 38),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$value',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 38),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$value',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -563,14 +585,27 @@ class _GameScreenState extends State<GameScreen>
     final scheme = Theme.of(context).colorScheme;
     final scores = Row(
       children: [
-        _scoreColumn(l10n.score, _c.score, scheme.onSurface),
+        _scoreColumn(
+          l10n.score,
+          _c.score,
+          scheme.onSurface,
+          semanticLabel: l10n.scoreValue(_c.score),
+        ),
         // Reserve space so feedback never covers the board or moves the buttons.
         SizedBox(
           width: compact ? 76 : 96,
           height: 46,
           child: FittedBox(fit: BoxFit.scaleDown, child: _moveFeedback(l10n)),
         ),
-        _scoreColumn(l10n.best, _c.best, AppVisuals.bestScoreColor(context)),
+        _scoreColumn(
+          l10n.best,
+          _c.best,
+          AppVisuals.bestScoreColor(context),
+          record: _c.isNewRecord,
+          semanticLabel: _c.isNewRecord
+              ? '${l10n.newRecord} ${_c.best}'
+              : l10n.bestValue(_c.best),
+        ),
       ],
     );
     if (compact) {
