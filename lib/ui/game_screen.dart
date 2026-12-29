@@ -167,6 +167,8 @@ class _GameScreenState extends State<GameScreen>
     setState(() {
       if (_dragSlot == null) {
         _dragSlot = slot;
+        _popupTimer?.cancel();
+        _showPopup = false;
         _returnCtrl.stop();
         _returnPiece = null;
         _returnFrom = null;
@@ -314,24 +316,38 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
-  Widget _moveFeedback(AppLocalizations l10n) {
-    final combo = _c.lastMultiplier >= 2;
-    final cleared = _c.lastLines > 0;
+  Widget? _moveFeedback(AppLocalizations l10n) {
+    final preview = _preview;
+    if (preview != null &&
+        (!widget.settings.previewLinesEnabled ||
+            !preview.valid ||
+            preview.linesToClear == 0)) {
+      return null;
+    }
+    if (preview == null && (!_showPopup || _c.lastGained <= 0)) return null;
+    final estimate = preview == null ? null : _c.scoreFor(preview);
+    final multiplier = estimate?.multiplier ?? _c.lastMultiplier;
+    final combo = multiplier >= 2;
+    final cleared = estimate != null || _c.lastLines > 0;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = combo ? const Color(0xFFFFD570) : const Color(0xFF8ADEC5);
+    final foreground = estimate != null || !cleared
+        ? scheme.onSurface
+        : const Color(0xFF10212E);
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: combo
-            ? const Color(0xFFFFD570)
+        color: estimate != null
+            ? scheme.surface
             : cleared
-            ? const Color(0xFF8ADEC5)
-            : Theme.of(context).colorScheme.surfaceContainerHighest,
+            ? accent
+            : scheme.surfaceContainerHighest,
+        border: estimate == null ? null : Border.all(color: accent, width: 1.5),
         borderRadius: BorderRadius.circular(16),
       ),
       child: DefaultTextStyle(
         style: TextStyle(
-          color: cleared
-              ? const Color(0xFF10212E)
-              : Theme.of(context).colorScheme.onSurface,
+          color: foreground,
           fontWeight: FontWeight.w700,
           fontSize: 16,
           height: 1.1,
@@ -344,26 +360,32 @@ class _GameScreenState extends State<GameScreen>
               children: [
                 if (cleared) ...[
                   Icon(
-                    combo ? Icons.bolt_rounded : Icons.view_headline_rounded,
-                    color: const Color(0xFF10212E),
+                    estimate != null
+                        ? Icons.visibility_outlined
+                        : combo
+                        ? Icons.bolt_rounded
+                        : Icons.view_headline_rounded,
+                    color: foreground,
                     size: 18,
-                    semanticLabel: l10n.summaryLines(_c.lastLines),
+                    semanticLabel: estimate != null
+                        ? l10n.settingsPreviewLines
+                        : l10n.summaryLines(_c.lastLines),
                   ),
                   const SizedBox(width: 3),
                 ],
-                Text('+${_c.lastGained}'),
+                Text('+${estimate?.gained ?? _c.lastGained}'),
               ],
             ),
             if (combo)
               Text(
-                l10n.comboLabel(_c.lastMultiplier),
+                l10n.comboLabel(multiplier),
                 style: const TextStyle(fontSize: 13),
               ),
           ],
         ),
       ),
     );
-    if (!widget.settings.animationsEnabled) return badge;
+    if (estimate != null || !widget.settings.animationsEnabled) return badge;
     return TweenAnimationBuilder<double>(
       key: ValueKey(_c.placementSeq),
       tween: Tween(begin: 0.8, end: 1),
@@ -460,12 +482,10 @@ class _GameScreenState extends State<GameScreen>
                               SizedBox(
                                 width: 96,
                                 height: 46,
-                                child: _showPopup && _c.lastGained > 0
-                                    ? FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: _moveFeedback(l10n),
-                                      )
-                                    : null,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: _moveFeedback(l10n),
+                                ),
                               ),
                               _scoreColumn(
                                 l10n.best,

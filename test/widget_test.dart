@@ -163,13 +163,10 @@ void main() {
     game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
     game.board.fillRange(1, 8, 2);
     game.streak = 1;
+    final settings = AppSettingsController();
     await tester.pumpWidget(
       localizedApp(
-        home: GameScreen(
-          controller: game,
-          settings: AppSettingsController(),
-          onMenu: () {},
-        ),
+        home: GameScreen(controller: game, settings: settings, onMenu: () {}),
       ),
     );
     await tester.pumpAndSettle();
@@ -179,8 +176,26 @@ void main() {
       tester.getCenter(find.byType(PieceCells).first),
     );
     await finger.moveTo(board.topLeft + Offset(cell / 2, cell + 80));
+    await tester.pump();
+    expect(find.text('+21'), findsOneWidget);
+    expect(find.text('Комбо ×2'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+    expect(game.score, 0);
+    expect(game.streak, 1);
+    await settings.setPreviewLinesEnabled(false);
+    await tester.pump();
+    expect(find.text('+21'), findsNothing);
+    await settings.setPreviewLinesEnabled(true);
+    await finger.moveBy(Offset(cell, 0));
+    await tester.pump();
+    expect(find.text('+21'), findsNothing);
+    await finger.moveBy(Offset(-cell, 0));
+    await tester.pump();
+    expect(find.text('+21'), findsOneWidget);
     await finger.up();
     await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+    expect(game.score, 21);
     expect(find.text('+21'), findsOneWidget);
     final combo = find.text('Комбо ×2');
     expect(

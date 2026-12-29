@@ -374,6 +374,16 @@ class GameController extends ChangeNotifier {
     );
   }
 
+  /// A preview has no side effects. Points still change only on placement.
+  ScoreResult scoreFor(PlacementPreview preview) {
+    assert(preview.valid);
+    return Scoring.score(
+      cells: preview.cells.length,
+      lines: preview.linesToClear,
+      streakBefore: streak,
+    );
+  }
+
   /// Places tray [slot] at the anchor. Returns false (no state change) if invalid.
   bool place(int slot, int anchorRow, int anchorCol) {
     if (gameOver) return false;
@@ -403,11 +413,7 @@ class GameController extends ChangeNotifier {
       }
     }
 
-    final result = Scoring.score(
-      cells: piece.def.cellCount,
-      lines: lines,
-      streakBefore: streak,
-    );
+    final result = scoreFor(preview);
     streak = result.newStreak;
     lastGained = result.gained;
     lastMultiplier = result.multiplier;
