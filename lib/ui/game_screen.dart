@@ -93,6 +93,10 @@ class _GameScreenState extends State<GameScreen>
   bool _confirmingRestart = false;
   late int _entryPlacement;
   int? _resumedTray;
+  List<bool>? _trayAvailability;
+
+  // Pointer movement changes only the preview, never which pieces fit.
+  void _invalidateTray() => _trayAvailability = null;
 
   void _rememberEntry() {
     // Continue shows the existing position. Only subsequent moves and deals
@@ -105,6 +109,7 @@ class _GameScreenState extends State<GameScreen>
   void initState() {
     super.initState();
     _rememberEntry();
+    _c.addListener(_invalidateTray);
     WidgetsBinding.instance.addObserver(this);
     _syncTimer(WidgetsBinding.instance.lifecycleState);
   }
@@ -113,6 +118,9 @@ class _GameScreenState extends State<GameScreen>
   void didUpdateWidget(covariant GameScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
+      oldWidget.controller.removeListener(_invalidateTray);
+      _c.addListener(_invalidateTray);
+      _invalidateTray();
       _rememberEntry();
       _syncTimer(WidgetsBinding.instance.lifecycleState);
     }
@@ -163,6 +171,7 @@ class _GameScreenState extends State<GameScreen>
   @override
   void dispose() {
     _contact = null;
+    _c.removeListener(_invalidateTray);
     WidgetsBinding.instance.removeObserver(this);
     _runTimer?.cancel();
     _popupTimer?.cancel();
@@ -700,7 +709,12 @@ class _GameScreenState extends State<GameScreen>
     final piece = _c.tray[slot];
     if (piece == null) return const SizedBox.shrink();
     final cell = _trayCellFor(piece, slotWidth);
-    final playable = _c.gameOver ? false : _c.isTrayPlayable(slot);
+    final availability = _trayAvailability ??= List.generate(
+      _c.tray.length,
+      _c.isTrayPlayable,
+      growable: false,
+    );
+    final playable = availability[slot];
     final dimmed = _dragSlot == slot || _returnSlot == slot;
     final opacity = dimmed ? 0.3 : (playable ? 1.0 : 0.35);
     final pieceWidget = PieceCells(

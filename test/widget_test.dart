@@ -11,7 +11,71 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'test_locale_helper.dart';
 
+class _CountingGame extends GameController {
+  int searches = 0;
+
+  @override
+  bool isTrayPlayable(int slot) {
+    searches++;
+    return super.isTrayPlayable(slot);
+  }
+}
+
 void main() {
+  testWidgets(
+    'a drag reuses tray availability until a move changes the board',
+    (tester) async {
+      final game = _CountingGame();
+      game.tray = [
+        TrayPiece(PieceCatalog.byId('E01'), 0),
+        TrayPiece(PieceCatalog.byId('H03'), 1),
+        null,
+      ];
+      // A filled row every three cells blocks the square until the top row clears.
+      game.board.fillRange(1, 8, 2);
+      for (final row in [3, 6]) {
+        game.board.fillRange(row * 8, row * 8 + 7, 2);
+      }
+      final settings = AppSettingsController();
+      await settings.setAnimationsEnabled(false);
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(controller: game, settings: settings),
+        ),
+      );
+      final pieces = find.byType(PieceCells);
+      double opacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: pieces.at(game.tray.first == null ? 0 : 1),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(opacity(), 0.35);
+      final before = game.searches;
+      expect(before, greaterThan(0));
+      final rect = tester.getRect(find.byType(BoardView));
+      final cell = rect.width / 8;
+      final finger = await tester.startGesture(tester.getCenter(pieces.first));
+      for (var r = 7; r >= 0; r--) {
+        await finger.moveTo(
+          rect.topLeft + Offset(cell / 2, cell * (r + 1) + 80),
+        );
+        await tester.pump();
+        expect(game.searches, before);
+      }
+      await finger.up();
+      await tester.pump();
+      expect(game.lastLines, 1);
+      expect(game.searches, greaterThan(before));
+      expect(opacity(), 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets(
     'system reduced motion keeps static hints and the saved preference',
     (tester) async {
