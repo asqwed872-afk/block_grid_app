@@ -150,6 +150,50 @@ void main() {
 
   group('settings store', () {
     test(
+      'replaced media stays available until the new paths are saved',
+      () async {
+        const initial = AppSettings(
+          customBackgroundPath: 'old.jpg',
+          customPlaceSoundPath: 'place.wav',
+          customClearSoundPath: 'place.wav',
+        );
+        final store = FakeSettingsStore(initial)..failSave = true;
+        final deleted = <String>[];
+        final settings = AppSettingsController(
+          store: store,
+          initial: initial,
+          deleteUnusedCopy: (path) async => deleted.add(path),
+        );
+        await settings.setCustomBackgroundPath('new.jpg');
+        await settings.clearCustomPlaceSoundPath();
+        expect(store.stored, initial);
+        expect(deleted, isEmpty);
+        store.failSave = false;
+        await settings.persist();
+        expect(store.stored, settings.settings);
+        expect(deleted, ['old.jpg']);
+        await settings.clearCustomClearSoundPath();
+        expect(deleted, ['old.jpg', 'place.wav']);
+      },
+    );
+
+    test('reselecting a file before retry keeps the original copy', () async {
+      const initial = AppSettings(customBackgroundPath: 'old.jpg');
+      final store = FakeSettingsStore(initial)..failSave = true;
+      final deleted = <String>[];
+      final settings = AppSettingsController(
+        store: store,
+        initial: initial,
+        deleteUnusedCopy: (path) async => deleted.add(path),
+      );
+      await settings.selectTheme('light');
+      store.failSave = false;
+      await settings.setCustomBackgroundPath('old.jpg');
+      expect(deleted, isEmpty);
+      expect(store.stored.customBackgroundPath, 'old.jpg');
+    });
+
+    test(
       'SharedPrefsSettingsStore loads defaults and persists values',
       () async {
         SharedPreferences.setMockInitialValues({});

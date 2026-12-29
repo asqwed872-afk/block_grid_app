@@ -217,7 +217,6 @@ class SettingsScreen extends StatelessWidget {
     if (state != null && state != AppLifecycleState.resumed) return;
     if (_customSoundPath(action) != customPath) return;
     if (customPath.isNotEmpty) {
-      await media.deleteOwnedCopy(customPath);
       await _clearCustomSoundPath(action);
     }
     if (!context.mounted) return;
@@ -229,7 +228,6 @@ class SettingsScreen extends StatelessWidget {
     GameSoundAction action,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final oldPath = _customSoundPath(action);
     try {
       final path = await media.pickAndImportSound(_soundActionKey(action));
       if (path == null) return;
@@ -246,7 +244,6 @@ class SettingsScreen extends StatelessWidget {
         return;
       }
       await _setCustomSoundPath(action, path);
-      await media.deleteOwnedCopy(oldPath);
     } on MediaImportException catch (e) {
       if (!context.mounted) return;
       _showMessage(
@@ -263,16 +260,12 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _resetSound(BuildContext context, GameSoundAction action) async {
     _click();
-    final oldPath = _customSoundPath(action);
     await _clearCustomSoundPath(action);
-    await media.deleteOwnedCopy(oldPath);
   }
 
   Future<void> _selectTheme(BuildContext context, String code) async {
     _click();
-    final oldBackground = settings.customBackgroundPath;
     await settings.selectTheme(code);
-    await media.deleteOwnedCopy(oldBackground);
   }
 
   Future<void> _chooseBackground(BuildContext context) async {
@@ -280,9 +273,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       final path = await media.pickAndImportBackground();
       if (path == null) return;
-      final oldPath = settings.customBackgroundPath;
       await settings.setCustomBackgroundPath(path);
-      await media.deleteOwnedCopy(oldPath);
     } on MediaImportException catch (e) {
       if (!context.mounted) return;
       _showMessage(
@@ -299,9 +290,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _removeBackground(BuildContext context) async {
     _click();
-    final oldPath = settings.customBackgroundPath;
     await settings.clearCustomBackground();
-    await media.deleteOwnedCopy(oldPath);
   }
 
   Widget _sectionTitle(BuildContext context, String text) => Padding(

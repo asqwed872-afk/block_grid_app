@@ -13,6 +13,7 @@ import 'game/game_snapshot.dart';
 import 'game/settings_controller.dart';
 import 'game/settings_store.dart';
 import 'l10n/app_localizations.dart';
+import 'services/media_import_service.dart';
 import 'ui/app_background.dart';
 import 'ui/game_screen.dart';
 import 'ui/menu_screen.dart';
@@ -31,7 +32,10 @@ Future<void> main() async {
     gameStore: SharedPrefsGameSnapshotStore(),
     rng: Random.secure(),
   );
-  final settings = AppSettingsController(store: SharedPrefsSettingsStore());
+  final settings = AppSettingsController(
+    store: SharedPrefsSettingsStore(),
+    deleteUnusedCopy: const MediaImportService().deleteOwnedCopy,
+  );
   runApp(
     GameStartup(
       app: BlockGridApp(

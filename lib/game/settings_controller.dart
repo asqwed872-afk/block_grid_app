@@ -7,6 +7,8 @@ import 'settings_store.dart';
 
 class AppSettingsController extends ChangeNotifier {
   final SettingsStore? store;
+  final Future<void> Function(String)? deleteUnusedCopy;
+  final _pendingCleanup = <String>{};
   AppSettings _settings;
   Future<void> _pendingSave = Future<void>.value();
   int _revision = 0;
@@ -20,8 +22,11 @@ class AppSettingsController extends ChangeNotifier {
     super.dispose();
   }
 
-  AppSettingsController({this.store, AppSettings initial = const AppSettings()})
-    : _settings = initial;
+  AppSettingsController({
+    this.store,
+    this.deleteUnusedCopy,
+    AppSettings initial = const AppSettings(),
+  }) : _settings = initial;
 
   AppSettings get settings => _settings;
   bool get hapticsEnabled => _settings.hapticsEnabled;
@@ -150,6 +155,9 @@ class AppSettingsController extends ChangeNotifier {
       } catch (_) {
         failed = true;
       }
+      if (!failed && revision == _revision && _pendingCleanup.isNotEmpty) {
+        await _cleanUnusedCopies();
+      }
       if (_disposed || revision != _revision || _saveFailed == failed) return;
       _saveFailed = failed;
       notifyListeners();
@@ -186,7 +194,31 @@ class AppSettingsController extends ChangeNotifier {
 
   Future<void> clearCustomLoseSoundPath() => setCustomLoseSoundPath('');
 
+  Set<String> _mediaPaths(AppSettings settings) => {
+    settings.customBackgroundPath,
+    settings.customPlaceSoundPath,
+    settings.customClearSoundPath,
+    settings.customLoseSoundPath,
+  }..remove('');
+
+  // Old preferences may still point to these files until the write succeeds.
+  Future<void> _cleanUnusedCopies() async {
+    for (final path in _pendingCleanup.toList()) {
+      if (_mediaPaths(_settings).contains(path)) continue;
+      try {
+        await deleteUnusedCopy!(path);
+        _pendingCleanup.remove(path);
+      } catch (_) {
+        // A cleanup error must not turn a successful settings write into a failure.
+      }
+    }
+  }
+
   Future<void> _apply(AppSettings next) async {
+    if (deleteUnusedCopy != null) {
+      _pendingCleanup.addAll(_mediaPaths(_settings));
+      _pendingCleanup.removeAll(_mediaPaths(next));
+    }
     _settings = next;
     notifyListeners();
     await persist();
