@@ -7,16 +7,14 @@ class PieceDef {
   final String id;
   final PieceClass cls;
   final List<Cell> cells;
-  const PieceDef(this.id, this.cls, this.cells);
+  PieceDef(this.id, this.cls, List<Cell> cells)
+    : cells = List.unmodifiable(cells);
 
   int get cellCount => cells.length;
 
-  int get _maxRow => cells.fold(0, (m, c) => c.$1 > m ? c.$1 : m);
-  int get _maxCol => cells.fold(0, (m, c) => c.$2 > m ? c.$2 : m);
-  int get height => _maxRow + 1;
-  int get width => _maxCol + 1;
-
-  bool hasCell(int row, int col) => cells.contains((row, col));
+  // Catalog shapes are shared across deals and pointer events.
+  late final int height = cells.fold<int>(0, (m, c) => c.$1 > m ? c.$1 : m) + 1;
+  late final int width = cells.fold<int>(0, (m, c) => c.$2 > m ? c.$2 : m) + 1;
 }
 
 /// A dealt piece in a tray slot; [colorIndex] is cosmetic only.

@@ -371,8 +371,10 @@ class GameController extends ChangeNotifier {
   }
 
   bool isPlayable(PieceDef def) {
-    for (var r = 0; r < _n; r++) {
-      for (var c = 0; c < _n; c++) {
+    final lastRow = _n - def.height;
+    final lastCol = _n - def.width;
+    for (var r = 0; r <= lastRow; r++) {
+      for (var c = 0; c <= lastCol; c++) {
         if (canPlace(def, r, c)) return true;
       }
     }

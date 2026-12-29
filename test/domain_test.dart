@@ -61,6 +61,39 @@ void main() {
   });
 
   group('placement', () {
+    test(
+      'bounded search agrees with all 64 anchors including the last corner',
+      () {
+        final game = GameController(rng: Random(1));
+        final rng = Random(82);
+        for (final cls in PieceClass.values) {
+          for (final piece in PieceCatalog.byClass(cls)) {
+            final lastRow = 7 - piece.cells.map((p) => p.$1).reduce(max);
+            final lastCol = 7 - piece.cells.map((p) => p.$2).reduce(max);
+            game.board.fillRange(0, 64, 1);
+            expect(game.isPlayable(piece), isFalse, reason: piece.id);
+            for (final (r, c) in piece.cells) {
+              game.board[(lastRow + r) * 8 + lastCol + c] = -1;
+            }
+            expect(game.isPlayable(piece), isTrue, reason: piece.id);
+            for (var i = 1; i < 10; i++) {
+              game.board = List.generate(
+                64,
+                (_) => rng.nextInt(10) < i ? 0 : -1,
+              );
+              final any = Iterable.generate(64)
+                  .any((n) => game.canPlace(piece, n ~/ 8, n % 8));
+              expect(
+                game.isPlayable(piece),
+                any,
+                reason: '${piece.id} density $i',
+              );
+            }
+          }
+        }
+      },
+    );
+
     test('preview matches a filled board copy at every legal anchor for all shapes', () {
       final rng = Random(42);
       final game = GameController(rng: rng);
