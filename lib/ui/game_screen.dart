@@ -683,8 +683,8 @@ class _GameScreenState extends State<GameScreen>
                                       preview: _preview,
                                       previewColor: dragged == null
                                           ? null
-                                          : pieceColors[dragged.colorIndex %
-                                                pieceColors.length],
+                                          : BoardPalette.of(context)
+                                                .piece(dragged.colorIndex),
                                       placedCells: moved
                                           ? _c.lastPlacedCells
                                           : const {},

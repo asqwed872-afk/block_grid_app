@@ -11,6 +11,22 @@ Color _colorOf(WidgetTester tester, Key key) {
 }
 
 void main() {
+  test('all six block colors contrast with empty cells in both palettes', () {
+    for (final palette in [BoardPalette.light, BoardPalette.dark]) {
+      expect(palette.pieces.toSet(), hasLength(6));
+      final empty = palette.empty.computeLuminance() + 0.05;
+      for (final color in palette.pieces) {
+        final filled = color.computeLuminance() + 0.05;
+        final ratio = filled > empty ? filled / empty : empty / filled;
+        expect(
+          ratio,
+          greaterThanOrEqualTo(3),
+          reason: '$color on ${palette.empty}',
+        );
+      }
+    }
+  });
+
   testWidgets(
     'base tiles repaint for moves and themes but not a drag preview',
     (tester) async {

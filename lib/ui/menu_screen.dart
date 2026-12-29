@@ -113,7 +113,7 @@ class MenuScreen extends StatelessWidget {
                               else
                                 Container(
                                   decoration: BoxDecoration(
-                                    color: pieceColors[i % pieceColors.length],
+                                    color: BoardPalette.of(context).piece(i),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),

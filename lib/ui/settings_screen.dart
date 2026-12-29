@@ -518,7 +518,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           height: 28,
                           margin: const EdgeInsets.symmetric(horizontal: 4),
                           decoration: BoxDecoration(
-                            color: pieceColors[i],
+                            color: BoardPalette.of(context).piece(i),
                             borderRadius: BorderRadius.circular(6),
                           ),
                         ),

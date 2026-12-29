@@ -13,6 +13,26 @@ const pieceColors = <Color>[
   Color(0xFF46B8C9),
 ];
 
+/// Keep saved color indices stable while matching the contrast of the board.
+class BoardPalette {
+  const BoardPalette._(this.empty, this.pieces);
+  final Color empty;
+  final List<Color> pieces;
+  static const dark = BoardPalette._(Color(0xFF263238), pieceColors);
+  static const light = BoardPalette._(Color(0xFFD5DDE4), [
+    Color(0xFF168269),
+    Color(0xFF356DCB),
+    Color(0xFFAB6900),
+    Color(0xFFC74839),
+    Color(0xFF8052C3),
+    Color(0xFF098399),
+  ]);
+  static BoardPalette of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
+
+  Color piece(int index) => pieces[index % pieces.length];
+}
+
 /// Renders a piece shape at a given cell size.
 class PieceCells extends StatelessWidget {
   final PieceDef def;
@@ -30,6 +50,7 @@ class PieceCells extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = BoardPalette.of(context).piece(colorIndex);
     return Opacity(
       opacity: opacity,
       child: Column(
@@ -45,9 +66,7 @@ class PieceCells extends StatelessWidget {
                     height: cellSize - 3,
                     margin: const EdgeInsets.all(1.5),
                     decoration: BoxDecoration(
-                      color: def.hasCell(r, c)
-                          ? pieceColors[colorIndex % pieceColors.length]
-                          : Colors.transparent,
+                      color: def.hasCell(r, c) ? color : Colors.transparent,
                       borderRadius: BorderRadius.circular(cellSize * 0.18),
                     ),
                   ),
@@ -106,18 +125,14 @@ class BoardView extends StatelessWidget {
     final validColor =
         previewColor ??
         (previewLinesEnabled ? const Color(0xAA69F0AE) : highlight);
-    final emptyCellColor = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF263238)
-        : const Color(0xFFD5DDE4);
+    final palette = BoardPalette.of(context);
 
     return SizedBox(
       width: size,
       height: size,
       child: Stack(
         children: [
-          Positioned.fill(
-            child: RepaintBoundary(child: _tiles(emptyCellColor)),
-          ),
+          Positioned.fill(child: RepaintBoundary(child: _tiles(palette))),
           // One short animation for all lines, including intersections.
           if (animationsEnabled &&
               (clearedRows.isNotEmpty || clearedCols.isNotEmpty))
@@ -208,13 +223,13 @@ class BoardView extends StatelessWidget {
     );
   }
 
-  Widget _tiles(Color emptyCellColor) {
+  Widget _tiles(BoardPalette palette) {
     // The controller mutates its board in place. Keep a snapshot so a move
     // can be distinguished from a preview change by the painter.
     final tiles = List<int>.of(board, growable: false);
     Widget frame(double scale) => CustomPaint(
       key: const ValueKey('board-tiles'),
-      painter: _TilePainter(tiles, emptyCellColor, placedCells, scale),
+      painter: _TilePainter(tiles, palette, placedCells, scale),
     );
     if (!animationsEnabled ||
         !placedCells.any((p) => tiles[p.$1 * 8 + p.$2] != -1)) {
@@ -231,10 +246,10 @@ class BoardView extends StatelessWidget {
 }
 
 class _TilePainter extends CustomPainter {
-  const _TilePainter(this.tiles, this.emptyColor, this.placed, this.scale);
+  const _TilePainter(this.tiles, this.palette, this.placed, this.scale);
 
   final List<int> tiles;
-  final Color emptyColor;
+  final BoardPalette palette;
   final Set<Cell> placed;
   final double scale;
 
@@ -246,9 +261,7 @@ class _TilePainter extends CustomPainter {
     for (var r = 0; r < 8; r++) {
       for (var c = 0; c < 8; c++) {
         final value = tiles[r * 8 + c];
-        brush.color = value < 0
-            ? emptyColor
-            : pieceColors[value % pieceColors.length];
+        brush.color = value < 0 ? palette.empty : palette.piece(value);
         final factor = scale < 1 && value >= 0 && placed.contains((r, c))
             ? scale
             : 1.0;
@@ -269,7 +282,7 @@ class _TilePainter extends CustomPainter {
   @override
   bool shouldRepaint(_TilePainter oldDelegate) =>
       scale != oldDelegate.scale ||
-      emptyColor != oldDelegate.emptyColor ||
+      palette != oldDelegate.palette ||
       (scale < 1 && !setEquals(placed, oldDelegate.placed)) ||
       !listEquals(tiles, oldDelegate.tiles);
 }
