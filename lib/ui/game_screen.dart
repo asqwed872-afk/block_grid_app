@@ -89,7 +89,6 @@ class _GameScreenState extends State<GameScreen>
   Offset? _returnTo;
   int? _returnSlot;
   double _returnTrayCell = 30;
-  Timer? _runTimer;
   bool _confirmingRestart = false;
   late int _entryPlacement;
   int? _resumedTray;
@@ -118,6 +117,7 @@ class _GameScreenState extends State<GameScreen>
   void didUpdateWidget(covariant GameScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
+      oldWidget.controller.setClockRunning(false);
       oldWidget.controller.removeListener(_invalidateTray);
       _c.addListener(_invalidateTray);
       _invalidateTray();
@@ -127,12 +127,9 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _syncTimer(AppLifecycleState? state) {
-    _runTimer?.cancel();
-    if (state != null && state != AppLifecycleState.resumed) return;
-    if (_confirmingRestart || !_c.hasActiveRun || _c.gameOver) return;
-    _runTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => _c.tickSecond(),
+    _c.setClockRunning(
+      !_confirmingRestart &&
+          (state == null || state == AppLifecycleState.resumed),
     );
   }
 
@@ -173,7 +170,7 @@ class _GameScreenState extends State<GameScreen>
     _contact = null;
     _c.removeListener(_invalidateTray);
     WidgetsBinding.instance.removeObserver(this);
-    _runTimer?.cancel();
+    _c.setClockRunning(false);
     _popupTimer?.cancel();
     _ghostTopLeft.dispose();
     _returnCtrl.dispose();
@@ -295,10 +292,7 @@ class _GameScreenState extends State<GameScreen>
       _playGameSounds();
       _hapticAfterPlacement();
       _popupTimer?.cancel();
-      if (_c.gameOver) {
-        _runTimer?.cancel();
-        return;
-      }
+      if (_c.gameOver) return;
       setState(() => _showPopup = true);
       _popupTimer = Timer(const Duration(milliseconds: 1400), () {
         setState(() => _showPopup = false);
@@ -315,7 +309,7 @@ class _GameScreenState extends State<GameScreen>
   Future<void> _confirmRestart() async {
     if (_confirmingRestart || _contact != null) return;
     _confirmingRestart = true;
-    _runTimer?.cancel();
+    _c.setClockRunning(false);
     _playClick();
     final confirmed = await confirmNewGame(context, _c.score);
     if (!mounted) return;

@@ -56,6 +56,7 @@ class GameController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _runClock.stop();
     _disposed = true;
     super.dispose();
   }
@@ -79,7 +80,14 @@ class GameController extends ChangeNotifier {
   bool bestSaveFailed = false;
   bool get canContinue => hasActiveRun && !gameOver;
 
-  int elapsedSeconds = 0;
+  final Stopwatch _runClock;
+  int _savedSeconds = 0;
+  int get elapsedSeconds => _savedSeconds + _runClock.elapsed.inSeconds;
+  set elapsedSeconds(int value) {
+    _savedSeconds = value;
+    _runClock.reset();
+  }
+
   int linesCleared = 0;
   int maxCombo = 0;
   int piecesPlaced = 0;
@@ -97,8 +105,9 @@ class GameController extends ChangeNotifier {
   Set<int> lastClearedRows = const {};
   Set<int> lastClearedCols = const {};
 
-  GameController({this.store, this.gameStore, Random? rng})
-    : _rng = rng ?? Random.secure(),
+  GameController({this.store, this.gameStore, Random? rng, Stopwatch? runClock})
+    : _runClock = runClock ?? Stopwatch(),
+      _rng = rng ?? Random.secure(),
       _generator = PieceGenerator(rng ?? Random.secure()) {
     _dealTray();
   }
@@ -107,10 +116,13 @@ class GameController extends ChangeNotifier {
     adjuster.setLevel(level);
   }
 
-  void tickSecond() {
-    if (gameOver || !hasActiveRun) return;
-    // Only the final summary displays time. No board rebuild is needed.
-    elapsedSeconds++;
+  // Keep fractions across pauses without a periodic wakeup or a UI rebuild.
+  void setClockRunning(bool running) {
+    if (running && hasActiveRun && !gameOver && !_disposed) {
+      _runClock.start();
+    } else {
+      _runClock.stop();
+    }
   }
 
   GameSnapshot _toSnapshot() {
@@ -153,6 +165,7 @@ class GameController extends ChangeNotifier {
     score = snapshot.score;
     streak = snapshot.streak;
     dealtHandIndex = snapshot.dealtHandIndex;
+    _runClock.stop();
     elapsedSeconds = snapshot.elapsedSeconds;
     linesCleared = snapshot.linesCleared;
     maxCombo = snapshot.maxCombo;
@@ -449,6 +462,7 @@ class GameController extends ChangeNotifier {
     }
     _checkGameOver();
     hasActiveRun = !gameOver;
+    if (gameOver) _runClock.stop();
     unawaited(_writeSnapshot(gameOver ? null : _toSnapshot()));
     notifyListeners();
     return true;

@@ -305,6 +305,7 @@ class _AppRootState extends State<AppRoot> {
 
   void _returnToMenu() {
     if (_inMenu) return;
+    widget.controller.setClockRunning(false);
     unawaited(widget.controller.saveCurrentGame());
     setState(() => _inMenu = true);
   }

@@ -508,7 +508,7 @@ void main() {
       for (var col = 1; col < 8; col++) {
         c.board[3 * 8 + col] = 1;
       }
-      c.tickSecond();
+      c.elapsedSeconds++;
       expect(c.elapsedSeconds, 1);
       expect(c.place(0, 3, 0), isTrue);
       expect(c.piecesPlaced, 1);
@@ -523,21 +523,33 @@ void main() {
     });
   });
 
-  testWidgets('game timer accumulates elapsed seconds and stops on dispose', (
-    tester,
-  ) async {
-    final c = GameController(rng: Random(1));
-    await c.newGame();
-    await tester.pumpWidget(
-      localizedApp(
-        home: GameScreen(controller: c, settings: AppSettingsController()),
-        locale: const Locale('ru'),
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
-    expect(c.elapsedSeconds, 2);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'active fractions survive short pauses and the clock stops on dispose',
+    (tester) async {
+      final c = GameController(
+        rng: Random(1),
+        runClock: tester.binding.clock.stopwatch(),
+      );
+      await c.newGame();
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(controller: c, settings: AppSettingsController()),
+          locale: const Locale('ru'),
+        ),
+      );
+      final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 550));
+        lifecycle(AppLifecycleState.inactive);
+        await tester.pump(const Duration(seconds: 15));
+        lifecycle(AppLifecycleState.resumed);
+      }
+      expect(c.elapsedSeconds, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 3));
+      expect(c.elapsedSeconds, 2);
+    },
+  );
 
   testWidgets('pausing the app saves active run and settings', (tester) async {
     final snapshotStore = FakeGameSnapshotStore();
@@ -597,7 +609,10 @@ void main() {
       tester,
     ) async {
       final store = FakeGameSnapshotStore();
-      final game = GameController(gameStore: store);
+      final game = GameController(
+        gameStore: store,
+        runClock: tester.binding.clock.stopwatch(),
+      );
       final audio = LifecycleAudio();
       final settings = AppSettingsController(
         initial: const AppSettings(localeCode: 'ru', musicEnabled: true),
@@ -997,7 +1012,11 @@ void main() {
       tester,
     ) async {
       final store = FakeGameSnapshotStore();
-      final game = GameController(gameStore: store, rng: Random(4));
+      final game = GameController(
+        gameStore: store,
+        rng: Random(4),
+        runClock: tester.binding.clock.stopwatch(),
+      );
       await tester.pumpWidget(
         localizedApp(
           home: AppRoot(controller: game, settings: AppSettingsController()),
