@@ -37,6 +37,12 @@ class PlacementPreview {
   int get linesToClear => rowsToClear.length + colsToClear.length;
 }
 
+// A queued save may be replaced up to the moment the disk write starts.
+class _QueuedSave {
+  _QueuedSave(this.snapshot);
+  GameSnapshot? snapshot;
+}
+
 class GameController extends ChangeNotifier {
   static const _n = GameConfig.boardSize;
   static const _colorCount = 6;
@@ -50,7 +56,7 @@ class GameController extends ChangeNotifier {
   );
   Future<void> _pendingWrite = Future<void>.value();
   Future<void> _pendingBestWrite = Future<void>.value();
-  int _writeRevision = 0;
+  _QueuedSave? _queuedSave;
   bool _lastWriteWasClear = false;
   bool _disposed = false;
 
@@ -258,22 +264,32 @@ class GameController extends ChangeNotifier {
   Future<void> _writeSnapshot(GameSnapshot? snapshot) {
     final target = gameStore;
     if (target == null) return _pendingWrite;
-    final revision = ++_writeRevision;
     _lastWriteWasClear = snapshot == null;
+    final queued = _queuedSave;
+    // Slow storage needs only the latest waiting position. Never replace
+    // a queued clear with a new run: the previous game must be removed
+    // even if the first save of the next game fails.
+    if (queued != null && (queued.snapshot != null || snapshot == null)) {
+      queued.snapshot = snapshot;
+      return _pendingWrite;
+    }
+    final request = _queuedSave = _QueuedSave(snapshot);
     _pendingWrite = _pendingWrite.then((_) async {
+      if (_queuedSave == request) _queuedSave = null;
+      final position = request.snapshot;
       var failed = false;
       try {
-        if (snapshot == null) {
+        if (position == null) {
           await target.clear();
         } else {
-          await target.save(snapshot);
+          await target.save(position);
         }
       } catch (_) {
         failed = true;
       }
       // Only the latest request can report a result for the current run.
-      if (_disposed || revision != _writeRevision) return;
-      final saved = !failed && snapshot != null;
+      if (_disposed || _queuedSave != null) return;
+      final saved = !failed && position != null;
       if (saveFailed == failed && hasSavedGame == saved) return;
       saveFailed = failed;
       hasSavedGame = saved;

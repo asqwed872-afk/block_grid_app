@@ -261,6 +261,59 @@ void main() {
     });
 
     test(
+      'rapid moves share the latest queued save behind slow storage',
+      () async {
+        final store = FakeGameSnapshotStore();
+        final game = GameController(gameStore: store);
+        await game.newGame();
+        store.blockedSave = Completer<void>();
+        final first = game.saveCurrentGame();
+        await Future<void>.delayed(Duration.zero);
+        game.tray = [
+          for (var i = 0; i < 3; i++) TrayPiece(PieceCatalog.byId('E01'), i),
+        ];
+        expect(game.place(0, 0, 0), isTrue);
+        final waiting = game.saveCurrentGame();
+        expect(game.place(1, 1, 1), isTrue);
+        expect(game.place(2, 2, 2), isTrue);
+        game.tickSecond();
+        final pause = game.saveCurrentGame();
+        store.blockedSave!.complete();
+        await Future.wait([first, waiting, pause]);
+        expect(store.saves, 2);
+        expect(store.stored?.piecesPlaced, 3);
+        expect(store.stored?.elapsedSeconds, 1);
+        expect(store.stored?.board, game.board);
+        expect(game.hasSavedGame, isTrue);
+      },
+    );
+
+    test(
+      'a queued restart clears the old run even if a new save fails',
+      () async {
+        final store = FakeGameSnapshotStore();
+        final game = GameController(gameStore: store);
+        await game.newGame();
+        game.score = 99;
+        await game.saveCurrentGame();
+        final queued = game.saveCurrentGame();
+        final restarted = game.newGame();
+        final failing = Completer<void>();
+        store.blockedSave = failing;
+        final saving = game.saveCurrentGame();
+        await restarted;
+        expect(store.stored, isNull);
+        failing.completeError(StateError('Out of space'));
+        await Future.wait([queued, saving]);
+        expect(store.stored, isNull);
+        expect(game.saveFailed, isTrue);
+        store.blockedSave = null;
+        await game.retrySave();
+        expect(store.stored?.score, 0);
+      },
+    );
+
+    test(
       'a delayed write cannot resurrect the previous run on restart',
       () async {
         final store = FakeGameSnapshotStore();
