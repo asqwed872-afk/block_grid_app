@@ -88,6 +88,10 @@ class FakeBestStore implements BestScoreStore {
 }
 
 class FakeGameAudio implements GameAudio {
+  int previewStops = 0;
+  @override
+  Future<void> stopPreview() async => previewStops++;
+
   final List<String> events = [];
   AppSettings? lastSettings;
   bool previewResult = true;
@@ -786,6 +790,9 @@ void main() {
       expect(deleted, [sound]);
       expect(settings.customPlaceSoundPath, isEmpty);
       expect(reset, findsNothing);
+      expect(audio.previewStops, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(audio.previewStops, 2);
     },
   );
 

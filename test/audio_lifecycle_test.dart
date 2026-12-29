@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:block_grid_app/audio/audioplayers_game_audio.dart';
+import 'package:block_grid_app/audio/game_audio.dart';
 import 'package:block_grid_app/game/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,6 +65,54 @@ void main() {
     music = players['music']!;
   });
   tearDown(() => audio.dispose());
+
+  test(
+    'a missing file stops the previous preview but falls back during play',
+    () async {
+      await audio.applySettings(
+        const AppSettings(customPlaceSoundPath: 'missing/place_404.wav'),
+      );
+      await audio.previewAction(GameSoundAction.clear);
+      expect(await audio.previewAction(GameSoundAction.place), isFalse);
+      expect(players['sfx_0']!.state, PlayerState.stopped);
+      expect(players.values.expand((p) => p.assets), ['audio/clear.wav']);
+      await audio.playPlace();
+      expect(players['sfx_1']!.assets, ['audio/place.wav']);
+    },
+  );
+
+  test(
+    'previews replace each other and stop independently of gameplay and music',
+    () async {
+      await audio.applySettings(const AppSettings(musicEnabled: true));
+      await audio.playPlace();
+      await audio.previewAction(GameSoundAction.clear);
+      await audio.previewAction(GameSoundAction.lose);
+      final preview = players['sfx_1']!;
+      expect(preview.assets, ['audio/clear.wav', 'audio/lose.wav']);
+      await audio.stopPreview();
+      expect(preview.state, PlayerState.stopped);
+      expect(players['sfx_0']!.state, PlayerState.playing);
+      expect(music.state, PlayerState.playing);
+    },
+  );
+
+  test(
+    'leaving settings also stops an effect that is still starting',
+    () async {
+      final player = players['sfx_0']!..loading = Completer<void>();
+      final pending = audio.previewAction(GameSoundAction.clear);
+      await player.started.future;
+      final second = audio.previewAction(GameSoundAction.place);
+      final stop = audio.stopPreview();
+      player.loading!.complete();
+      await pending;
+      expect(await second, isFalse);
+      await stop;
+      expect(player.state, PlayerState.stopped);
+      expect(player.assets, ['audio/clear.wav']);
+    },
+  );
 
   test('silent validation stops the imported file immediately', () async {
     await audio.applySettings(const AppSettings(sfxEnabled: false));

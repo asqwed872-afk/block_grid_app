@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../audio/game_audio.dart';
@@ -35,6 +37,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   GameAudio get audio => widget.audio;
   String? _pendingImport;
   bool _resettingBest = false;
+  int _previewRevision = 0;
+
+  void _stopPreview() {
+    _previewRevision++;
+    unawaited(audio.stopPreview());
+  }
+
+  @override
+  void dispose() {
+    _stopPreview();
+    super.dispose();
+  }
 
   Widget _importIcon(String key, IconData icon) => _pendingImport == key
       ? const SizedBox.square(
@@ -268,8 +282,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ) async {
     final l10n = AppLocalizations.of(context);
     final customPath = _customSoundPath(action);
+    final revision = ++_previewRevision;
     final ok = await audio.previewAction(action);
-    if (!context.mounted || ok || !settings.sfxAudible) return;
+    if (!context.mounted ||
+        revision != _previewRevision ||
+        ok ||
+        !settings.sfxAudible) {
+      return;
+    }
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return;
     if (_customSoundPath(action) != customPath) return;
@@ -282,6 +302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     GameSoundAction? sound,
   }) async {
     if (_pendingImport != null) return;
+    _stopPreview();
     final l10n = AppLocalizations.of(context);
     final service = widget.media;
     final route = ModalRoute.of(context);
@@ -336,6 +357,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _resetSound(BuildContext context, GameSoundAction action) async {
+    _stopPreview();
     _click();
     await _clearCustomSoundPath(action);
   }
@@ -436,7 +458,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             runSpacing: 4,
             children: [
               TextButton.icon(
-                onPressed: settings.sfxAudible
+                onPressed: settings.sfxAudible && _pendingImport == null
                     ? () => _previewAction(context, action)
                     : null,
                 icon: const Icon(Icons.play_arrow, size: 18),
@@ -667,6 +689,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               ExpansionTile(
                 key: const PageStorageKey('custom-sounds'),
+                onExpansionChanged: (expanded) {
+                  if (!expanded && _pendingImport == null) _stopPreview();
+                },
                 initiallyExpanded: GameSoundAction.values.any(
                   (action) => _customSoundPath(action).isNotEmpty,
                 ),

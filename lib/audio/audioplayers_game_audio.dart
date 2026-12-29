@@ -23,6 +23,8 @@ class AssetGameAudio implements GameAudio {
   AppSettings _settings = const AppSettings();
   Future<void> _musicQueue = Future<void>.value();
   int _nextSfx = 0;
+  int? _previewIndex;
+  int _previewRevision = 0;
   bool _musicStarted = false;
   bool _musicPaused = false;
   bool _suspended = false;
@@ -62,14 +64,28 @@ class AssetGameAudio implements GameAudio {
     }
   }
 
-  Future<bool> _playOnPool(Source source, {double? volume}) {
+  Future<bool> _playOnPool(
+    Source source, {
+    double? volume,
+    bool preview = false,
+  }) {
     if (_disposed) return Future.value(false);
-    final index = _nextSfx++ % _sfxPool.length;
+    final index = preview && _previewIndex != null
+        ? _previewIndex!
+        : _nextSfx++ % _sfxPool.length;
+    if (preview) {
+      _previewIndex = index;
+    } else if (_previewIndex == index) {
+      _previewIndex = null;
+    }
+    final revision = _previewRevision;
     final epoch = _sfxEpoch;
     // Effects can overlap on different players, but a slow start must finish
     // before another effect takes over the same player.
     return _sfxQueues[index] = _sfxQueues[index].then(
-      (_) => _startEffect(_sfxPool[index], source, volume, epoch),
+      (_) => preview && revision != _previewRevision
+          ? false
+          : _startEffect(_sfxPool[index], source, volume, epoch),
     );
   }
 
@@ -110,25 +126,25 @@ class AssetGameAudio implements GameAudio {
     }
   }
 
-  // Return whether the requested sound played, even if a fallback was audible.
-  Future<bool> _playAction(GameSoundAction action) async {
-    if (!_sfxActive) return false;
+  // Only gameplay falls back to the built-in sound. Previews must report
+  // the actual file's failure to the settings page.
+  Future<void> _playAction(GameSoundAction action) async {
+    if (!_sfxActive) return;
     final epoch = _sfxEpoch;
     final custom = _customPath(action);
     if (custom.isNotEmpty) {
       try {
         if (await File(custom).exists()) {
-          if (epoch != _sfxEpoch) return false;
+          if (epoch != _sfxEpoch) return;
           final ok = await _playOnPool(DeviceFileSource(custom));
-          if (ok) return true;
+          if (ok) return;
         }
       } catch (_) {
         // Fall through to the built-in sound.
       }
     }
-    if (epoch != _sfxEpoch) return false;
-    final played = await _playOnPool(AssetSource(_builtinAsset(action)));
-    return custom.isEmpty && played;
+    if (epoch != _sfxEpoch) return;
+    await _playOnPool(AssetSource(_builtinAsset(action)));
   }
 
   @override
@@ -232,20 +248,52 @@ class AssetGameAudio implements GameAudio {
   }
 
   @override
-  Future<bool> previewAction(GameSoundAction action) => _playAction(action);
+  Future<bool> previewAction(GameSoundAction action) {
+    if (!_sfxActive) return Future.value(false);
+    final path = _customPath(action);
+    if (path.isNotEmpty) return previewFile(path);
+    _previewRevision++;
+    return _playOnPool(AssetSource(_builtinAsset(action)), preview: true);
+  }
 
   @override
   Future<bool> previewFile(String path, {double? volume}) async {
     if (_disposed || path.isEmpty) return false;
+    final revision = ++_previewRevision;
+    final epoch = _sfxEpoch;
     try {
-      if (!await File(path).exists()) return false;
+      final exists = await File(path).exists();
+      if (revision != _previewRevision) return false;
+      if (!exists) {
+        await stopPreview();
+        return false;
+      }
       return await _playOnPool(
         DeviceFileSource(path),
-        volume: _sfxActive ? volume : 0,
+        volume: _sfxActive && epoch == _sfxEpoch ? volume : 0,
+        preview: true,
       );
     } catch (_) {
       return false;
     }
+  }
+
+  @override
+  Future<void> stopPreview() async {
+    _previewRevision++;
+    final index = _previewIndex;
+    _previewIndex = null;
+    if (index == null || _disposed) return;
+    // Queue the stop after any slow native start and before reuse for play.
+    _sfxQueues[index] = _sfxQueues[index].then((_) async {
+      try {
+        await _sfxPool[index].stop();
+      } catch (_) {
+        // The output may already have been released by the OS.
+      }
+      return false;
+    });
+    await _sfxQueues[index];
   }
 
   @override

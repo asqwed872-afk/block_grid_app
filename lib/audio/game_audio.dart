@@ -11,6 +11,7 @@ abstract class GameAudio {
   Future<void> playClick();
   Future<bool> previewAction(GameSoundAction action);
   Future<bool> previewFile(String path, {double? volume});
+  Future<void> stopPreview();
   Future<void> pauseMusic();
   Future<void> resumeMusic();
   Future<void> dispose();
@@ -42,6 +43,9 @@ class NoopGameAudio implements GameAudio {
 
   @override
   Future<bool> previewFile(String path, {double? volume}) async => true;
+
+  @override
+  Future<void> stopPreview() async {}
 
   @override
   Future<void> pauseMusic() async {}
