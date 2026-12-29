@@ -4,6 +4,7 @@ import 'package:block_grid_app/game/game_controller.dart';
 import 'package:block_grid_app/game/settings_controller.dart';
 import 'package:block_grid_app/main.dart';
 import 'package:block_grid_app/ui/board_view.dart';
+import 'package:block_grid_app/ui/run_summary_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,6 +22,53 @@ Future<GameController> pumped(WidgetTester tester, {int best = 0}) async {
 }
 
 void main() {
+  testWidgets('long wrapped statistics leave both summary actions on screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final game = GameController(rng: Random(1))
+      ..gameOver = true
+      ..best = 234567
+      ..score = 123456
+      ..linesCleared = 1234
+      ..piecesPlaced = 3456;
+    for (final locale in const [
+      Locale('ru'),
+      Locale('de'),
+      Locale('es'),
+      Locale('fr'),
+      Locale('pt'),
+      Locale('pt', 'BR'),
+      Locale('en'),
+    ]) {
+      await tester.pumpWidget(
+        localizedApp(
+          locale: locale,
+          home: RunSummaryScreen(
+            game: game,
+            animationsEnabled: false,
+            onPlayAgain: () {},
+            onMenu: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final replay = find.byIcon(Icons.replay_rounded);
+      final home = find.byIcon(Icons.home_outlined);
+      expect(replay.hitTestable(), findsOneWidget, reason: '$locale');
+      expect(home.hitTestable(), findsOneWidget, reason: '$locale');
+      final original = tester.getCenter(home);
+      await tester.ensureVisible(find.byIcon(Icons.grid_on_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.grid_on_rounded).hitTestable(), findsOneWidget);
+      expect(tester.getCenter(home), original);
+    }
+  });
+
   testWidgets('short screens keep settings and replay within reach', (
     tester,
   ) async {

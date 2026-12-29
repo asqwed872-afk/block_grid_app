@@ -146,7 +146,7 @@ class RunSummaryScreen extends StatelessWidget {
         MediaQuery.sizeOf(context).height -
             MediaQuery.paddingOf(context).vertical <
         640;
-    final summary = Column(
+    final stats = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -246,34 +246,55 @@ class RunSummaryScreen extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(height: compact ? 10 : 24),
-        FilledButton.icon(
-          onPressed: onPlayAgain,
-          icon: const Icon(Icons.replay_rounded),
-          label: Text(l10n.playAgain, textAlign: TextAlign.center),
-          style: FilledButton.styleFrom(
-            minimumSize: Size(0, compact ? 48 : 54),
-            backgroundColor: _gold,
-            foregroundColor: _ink,
-            textStyle: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-            ),
+      ],
+    );
+    final actions = <Widget>[
+      SizedBox(height: compact ? 10 : 24),
+      FilledButton.icon(
+        onPressed: onPlayAgain,
+        icon: const Icon(Icons.replay_rounded),
+        label: Text(l10n.playAgain, textAlign: TextAlign.center),
+        style: FilledButton.styleFrom(
+          minimumSize: Size(0, compact ? 48 : 54),
+          backgroundColor: _gold,
+          foregroundColor: _ink,
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+      ),
+      if (onMenu != null) ...[
+        SizedBox(height: compact ? 0 : 6),
+        TextButton.icon(
+          onPressed: onMenu,
+          icon: const Icon(Icons.home_outlined, size: 20),
+          label: Text(l10n.backToMenu, textAlign: TextAlign.center),
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 48),
           ),
         ),
-        if (onMenu != null) ...[
-          SizedBox(height: compact ? 0 : 6),
-          TextButton.icon(
-            onPressed: onMenu,
-            icon: const Icon(Icons.home_outlined, size: 20),
-            label: Text(l10n.backToMenu, textAlign: TextAlign.center),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              minimumSize: const Size(0, 48),
-            ),
-          ),
-        ],
       ],
+    ];
+    final summary = LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep both actions within reach when a long stat wraps. Very short
+        // windows and enlarged controls can scroll the entire page instead.
+        final pinActions =
+            constraints.maxHeight >= 280 &&
+            constraints.maxWidth >= 260 &&
+            MediaQuery.textScalerOf(context).scale(16) <= 24;
+        final content = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pinActions)
+              Flexible(child: SingleChildScrollView(child: stats))
+            else
+              stats,
+            ...actions,
+          ],
+        );
+        return pinActions ? content : SingleChildScrollView(child: content);
+      },
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -290,7 +311,7 @@ class RunSummaryScreen extends StatelessWidget {
           ),
           child: SafeArea(
             child: Center(
-              child: SingleChildScrollView(
+              child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: compact ? 16 : 24,
                   vertical: compact ? 6 : 20,

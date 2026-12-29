@@ -5,7 +5,12 @@ import 'package:block_grid_app/game/best_score_store.dart';
 import 'package:block_grid_app/game/difficulty_adjuster.dart';
 import 'package:block_grid_app/game/game_controller.dart';
 import 'package:block_grid_app/game/game_snapshot.dart';
-import 'package:flutter/foundation.dart';
+import 'package:block_grid_app/game/settings_controller.dart';
+import 'package:block_grid_app/game/settings_store.dart';
+import 'package:block_grid_app/main.dart';
+import 'package:block_grid_app/ui/board_view.dart';
+import 'package:block_grid_app/ui/run_summary_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _RunStore implements GameSnapshotStore {
@@ -56,6 +61,111 @@ List<_Move> _legalMoves(GameController game) {
 }
 
 void main() {
+  const uiRuns = int.fromEnvironment('UI_RUNS_PER_SIZE', defaultValue: 1);
+  for (final size in const [Size(320, 480), Size(360, 744), Size(800, 1024)]) {
+    testWidgets(
+      'play from menu to summary using only pointer gestures on $size',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final rng = Random(size.height.toInt());
+        final store = _RunStore();
+        final game = GameController(
+          rng: Random(102),
+          gameStore: store,
+          runClock: tester.binding.clock.stopwatch(),
+        );
+        final settings = AppSettingsController(
+          initial: AppSettings(
+            localeCode: 'ru',
+            hapticsEnabled: false,
+            animationsEnabled: size.width != 320,
+          ),
+        );
+        await tester.pumpWidget(
+          BlockGridApp(controller: game, settings: settings),
+        );
+        final board = find.byType(BoardView);
+        final pieces = find.byType(PieceCells);
+        final shapes = <String>{};
+        var moves = 0;
+        for (var run = 0; run < uiRuns; run++) {
+          await tester.tap(find.text('Играть'));
+          await tester.pumpAndSettle();
+          var choices = _legalMoves(game);
+          expect(choices, isNotEmpty);
+          while (choices.isNotEmpty) {
+            final (slot, r, c) = choices[rng.nextInt(choices.length)];
+            final piece = game.tray[slot]!.def;
+            final index = game.tray.take(slot).nonNulls.length;
+            final reason = '$size run $run move $moves ${piece.id} at ($r,$c)';
+            shapes.add(piece.id);
+            final rect = tester.getRect(board);
+            final cell = rect.width / 8;
+            final start = tester.getCenter(pieces.at(index));
+            final finger = await tester.startGesture(start);
+            await finger.moveTo(rect.center);
+            await tester.pump();
+            // Measure the rendered ghost, independent of the layout formula.
+            final lift = rect.center.dy - tester.getBottomLeft(pieces.last).dy;
+            final target =
+                rect.topLeft +
+                Offset(
+                  (c + piece.width / 2) * cell,
+                  (r + piece.height) * cell + lift,
+                );
+            expect(
+              (Offset.zero & size).contains(target),
+              isTrue,
+              reason: reason,
+            );
+            await finger.moveTo(target);
+            await tester.pump();
+            final expected = {
+              for (final (dr, dc) in piece.cells) (r + dr, c + dc),
+            };
+            final preview = tester.widget<BoardView>(board).preview!;
+            expect(preview.valid, isTrue, reason: reason);
+            expect(preview.cells, expected, reason: reason);
+            final score = game.score + game.scoreFor(preview).gained;
+            await finger.up();
+            await tester.pumpAndSettle();
+            moves++;
+            expect(game.lastPlacedCells, expected, reason: reason);
+            expect(game.score, score, reason: reason);
+            choices = _legalMoves(game);
+            if (choices.isEmpty) break;
+            expect((await store.load())?.board, game.board, reason: reason);
+            if (game.piecesPlaced == 4) {
+              await tester.binding.handlePopRoute();
+              await tester.pumpAndSettle();
+              await tester.tap(find.text('Продолжить'));
+              await tester.pumpAndSettle();
+              expect(game.score, score);
+            }
+          }
+          expect(find.byType(RunSummaryScreen), findsOneWidget);
+          expect(find.text('Счёт: ${game.score}'), findsOneWidget);
+          expect(store.json, isNull);
+          expect(find.text('В меню').hitTestable(), findsOneWidget);
+          await tester.tap(find.text('В меню'));
+          await tester.pumpAndSettle();
+          expect(find.text('Продолжить'), findsNothing);
+        }
+        if (uiRuns > 1) {
+          debugPrint(
+            '$size $uiRuns games, $moves drags, ${shapes.length} distinct shapes',
+          );
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        game.dispose();
+        settings.dispose();
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  }
+
   const runs = int.fromEnvironment('RUNS_PER_LEVEL', defaultValue: 3);
   for (final level in AdaptiveDifficulty.values) {
     test('whole games and cold resumes at ${level.name} difficulty', () async {
