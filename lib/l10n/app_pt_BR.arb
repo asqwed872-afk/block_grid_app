@@ -1,5 +1,6 @@
 {
   "@@locale": "pt_BR",
+  "pieceDoesNotFit": "Não cabe",
   "viewBoard": "Ver tabuleiro final",
   "noMoves": "Nenhuma das peças restantes cabe no tabuleiro.",
   "saveWarningTitle": "Erro ao salvar",

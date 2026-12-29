@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @pieceDoesNotFit.
+  ///
+  /// In en, this message translates to:
+  /// **'No space'**
+  String get pieceDoesNotFit;
+
   /// No description provided for @viewBoard.
   ///
   /// In en, this message translates to:

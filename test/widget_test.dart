@@ -110,7 +110,21 @@ void main() {
       expect(opacity(), 0.35);
       final before = game.searches;
       expect(before, greaterThan(0));
+      final blocked = find.text('Нет места');
+      await tester.tap(pieces.last);
+      await tester.pump();
+      expect(blocked, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(blocked, findsNothing);
       final rect = tester.getRect(find.byType(BoardView));
+      final big = await tester.startGesture(tester.getCenter(pieces.last));
+      await big.moveTo(rect.center);
+      await tester.pump();
+      expect(blocked, findsOneWidget);
+      await big.up();
+      await tester.pump();
+      expect(blocked, findsNothing);
+      expect(game.piecesPlaced, 0);
       final cell = rect.width / 8;
       final finger = await tester.startGesture(tester.getCenter(pieces.first));
       for (var r = 7; r >= 0; r--) {
@@ -125,6 +139,9 @@ void main() {
       expect(game.lastLines, 1);
       expect(game.searches, greaterThan(before));
       expect(opacity(), 1);
+      await tester.tap(pieces.first);
+      await tester.pump();
+      expect(blocked, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

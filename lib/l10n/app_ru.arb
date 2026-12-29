@@ -1,5 +1,6 @@
 {
   "@@locale": "ru",
+  "pieceDoesNotFit": "Нет места",
   "viewBoard": "Посмотреть поле",
   "noMoves": "На поле нет места ни для одной из оставшихся фигур.",
   "saveWarningTitle": "Сбой сохранения",

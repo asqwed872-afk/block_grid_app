@@ -1,5 +1,6 @@
 {
   "@@locale": "es",
+  "pieceDoesNotFit": "No cabe",
   "viewBoard": "Ver tablero final",
   "noMoves": "Ninguna de las piezas restantes cabe en el tablero.",
   "saveWarningTitle": "Error al guardar",

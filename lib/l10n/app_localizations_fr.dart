@@ -10,6 +10,9 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get pieceDoesNotFit => 'Pas de place';
+
+  @override
   String get viewBoard => 'Voir la grille finale';
 
   @override

@@ -10,6 +10,9 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get pieceDoesNotFit => 'Kein Platz';
+
+  @override
   String get viewBoard => 'Spielfeld ansehen';
 
   @override

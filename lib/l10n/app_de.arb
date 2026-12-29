@@ -1,5 +1,6 @@
 {
   "@@locale": "de",
+  "pieceDoesNotFit": "Kein Platz",
   "viewBoard": "Spielfeld ansehen",
   "noMoves": "Keine der übrigen Formen passt mehr auf das Spielfeld.",
   "saveWarningTitle": "Speicherfehler",

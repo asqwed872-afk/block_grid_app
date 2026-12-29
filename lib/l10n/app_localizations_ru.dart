@@ -10,6 +10,9 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get pieceDoesNotFit => 'Нет места';
+
+  @override
   String get viewBoard => 'Посмотреть поле';
 
   @override

@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get pieceDoesNotFit => 'No space';
+
+  @override
   String get viewBoard => 'View final board';
 
   @override

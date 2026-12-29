@@ -10,6 +10,9 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get pieceDoesNotFit => 'No cabe';
+
+  @override
   String get viewBoard => 'Ver tablero final';
 
   @override

@@ -21,6 +21,8 @@ const _cancelMargin = 12.0;
 
 double _easeOut(double t) => 1 - pow(1 - t, 3).toDouble();
 
+enum _Popup { points, noSpace }
+
 class GameScreen extends StatefulWidget {
   // Keep the bottom row reachable above the tray center, even on short
   // screens. Half a cell accounts for snapping to the nearest anchor.
@@ -72,7 +74,7 @@ class _GameScreenState extends State<GameScreen>
   double _cellSize = 40;
   double _ghostLift = 80;
   double _trayHeight = 132;
-  bool _showPopup = false;
+  _Popup? _popup;
   Timer? _popupTimer;
 
   // Invalid-return animation: ghost shrinks back into its tray slot.
@@ -99,6 +101,11 @@ class _GameScreenState extends State<GameScreen>
   late int _entryPlacement;
   int? _resumedTray;
   List<bool>? _trayAvailability;
+  List<bool> get _playable => _trayAvailability ??= List.generate(
+    _c.tray.length,
+    _c.isTrayPlayable,
+    growable: false,
+  );
 
   // Pointer movement changes only the preview, never which pieces fit.
   void _invalidateTray() => _trayAvailability = null;
@@ -229,7 +236,7 @@ class _GameScreenState extends State<GameScreen>
       if (_dragSlot == null) {
         _dragSlot = slot;
         _popupTimer?.cancel();
-        _showPopup = false;
+        _popup = null;
         _stopReturn();
       }
       _preview = _c.previewAt(slot, anchorRow, anchorCol);
@@ -275,6 +282,14 @@ class _GameScreenState extends State<GameScreen>
       ..forward();
   }
 
+  void _showPopup(_Popup popup) {
+    _popupTimer?.cancel();
+    setState(() => _popup = popup);
+    _popupTimer = Timer(const Duration(milliseconds: 1400), () {
+      setState(() => _popup = null);
+    });
+  }
+
   void _endDrag({required bool place}) {
     _contact = null;
     final slot = _dragSlot;
@@ -297,12 +312,7 @@ class _GameScreenState extends State<GameScreen>
     if (_c.place(slot, preview.anchorRow, preview.anchorCol)) {
       _playGameSounds();
       _hapticAfterPlacement();
-      _popupTimer?.cancel();
-      if (_c.gameOver) return;
-      setState(() => _showPopup = true);
-      _popupTimer = Timer(const Duration(milliseconds: 1400), () {
-        setState(() => _showPopup = false);
-      });
+      if (!_c.gameOver) _showPopup(_Popup.points);
     }
   }
 
@@ -331,7 +341,7 @@ class _GameScreenState extends State<GameScreen>
     _playClick();
     _popupTimer?.cancel();
     _discardGesture();
-    setState(() => _showPopup = false);
+    setState(() => _popup = null);
     unawaited(_c.newGame());
     _syncTimer(WidgetsBinding.instance.lifecycleState);
   }
@@ -370,18 +380,53 @@ class _GameScreenState extends State<GameScreen>
 
   Widget? _moveFeedback(AppLocalizations l10n) {
     final preview = _preview;
+    final scheme = Theme.of(context).colorScheme;
+    final slot = _dragSlot;
+    if (_popup == _Popup.noSpace || (slot != null && !_playable[slot])) {
+      return Semantics(
+        liveRegion: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.block_rounded,
+                  size: 17,
+                  color: scheme.onSurfaceVariant,
+                ),
+                Text(
+                  l10n.pieceDoesNotFit,
+                  style: TextStyle(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     if (preview != null &&
         (!widget.settings.previewLinesEnabled ||
             !preview.valid ||
             preview.linesToClear == 0)) {
       return null;
     }
-    if (preview == null && (!_showPopup || _c.lastGained <= 0)) return null;
+    if (preview == null && (_popup != _Popup.points || _c.lastGained <= 0)) {
+      return null;
+    }
     final estimate = preview == null ? null : _c.scoreFor(preview);
     final multiplier = estimate?.multiplier ?? _c.lastMultiplier;
     final combo = multiplier >= 2;
     final cleared = estimate != null || _c.lastLines > 0;
-    final scheme = Theme.of(context).colorScheme;
     final accent = combo ? const Color(0xFFFFD570) : const Color(0xFF8ADEC5);
     final foreground = estimate != null || !cleared
         ? scheme.onSurface
@@ -733,12 +778,7 @@ class _GameScreenState extends State<GameScreen>
     final piece = _c.tray[slot];
     if (piece == null) return const SizedBox.shrink();
     final cell = _trayCellFor(piece, slotWidth);
-    final availability = _trayAvailability ??= List.generate(
-      _c.tray.length,
-      _c.isTrayPlayable,
-      growable: false,
-    );
-    final playable = availability[slot];
+    final playable = _playable[slot];
     final dimmed = _dragSlot == slot || _returnSlot == slot;
     final opacity = dimmed ? 0.3 : (playable ? 1.0 : 0.35);
     final pieceWidget = PieceCells(
@@ -784,7 +824,9 @@ class _GameScreenState extends State<GameScreen>
         },
         onPointerMove: (event) => _onDragUpdate(slot, event),
         onPointerUp: (event) {
-          if (_contact?.pointer == event.pointer) _endDrag(place: true);
+          if (_contact?.pointer != event.pointer) return;
+          if (_dragSlot == null && !_playable[slot]) _showPopup(_Popup.noSpace);
+          _endDrag(place: true);
         },
         onPointerCancel: (event) {
           if (_contact?.pointer == event.pointer) _endDrag(place: false);

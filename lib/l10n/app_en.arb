@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "pieceDoesNotFit": "No space",
   "viewBoard": "View final board",
   "noMoves": "None of the remaining pieces fit on the board.",
   "saveWarningTitle": "Save failed",
