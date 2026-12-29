@@ -16,12 +16,17 @@ import 'board_view.dart';
 import 'new_game_dialog.dart';
 import 'run_summary_screen.dart';
 
-// Ghost is drawn this far above the finger so the finger never hides the target.
-const _ghostLift = 80.0;
+const _minLift = 28.0;
+const _cancelMargin = 12.0;
 
 double _easeOut(double t) => 1 - pow(1 - t, 3).toDouble();
 
 class GameScreen extends StatefulWidget {
+  // Keep the bottom row reachable above the tray center, even on short
+  // screens. Half a cell accounts for snapping to the nearest anchor.
+  static double dragLift(double gapToTrayCenter, double cell) =>
+      (gapToTrayCenter - cell / 2 - _cancelMargin).clamp(_minLift, 80.0);
+
   final GameController controller;
   final AppSettingsController settings;
   final GameAudio audio;
@@ -65,6 +70,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   double _cellSize = 40;
+  double _ghostLift = 80;
   double _trayHeight = 132;
   bool _showPopup = false;
   Timer? _popupTimer;
@@ -596,18 +602,29 @@ class _GameScreenState extends State<GameScreen>
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          // Keep the bottom row reachable with the lifted drag preview.
                           _trayHeight =
                               (constraints.maxHeight - constraints.maxWidth + 8)
-                                  .clamp(_ghostLift + 16, 132.0);
+                                  .clamp(96.0, 132.0);
+                          // The centered board leaves (height - size) / 2
+                          // below it to the tray center. Reserve the minimum
+                          // lift, cancellation margin and half a cell there.
+                          final maxBoard =
+                              (constraints.maxHeight -
+                                  2 * (_minLift + _cancelMargin)) *
+                              GameConfig.boardSize /
+                              (GameConfig.boardSize + 1);
                           final size = max(
                             0.0,
                             min(
-                              constraints.maxWidth - 16,
+                              min(maxBoard, constraints.maxWidth - 16),
                               constraints.maxHeight - _trayHeight - 8,
                             ),
                           );
                           _cellSize = size / GameConfig.boardSize;
+                          _ghostLift = GameScreen.dragLift(
+                            (constraints.maxHeight - size) / 2,
+                            _cellSize,
+                          );
                           final slotWidth = constraints.maxWidth / 3;
                           return Column(
                             children: [

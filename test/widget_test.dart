@@ -9,6 +9,7 @@ import 'package:block_grid_app/ui/game_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drag_helper.dart';
 import 'test_locale_helper.dart';
 
 class _CountingGame extends GameController {
@@ -22,6 +23,58 @@ class _CountingGame extends GameController {
 }
 
 void main() {
+  for (final size in const [
+    Size(320, 480),
+    Size(360, 640),
+    Size(360, 744),
+    Size(800, 1024),
+  ]) {
+    testWidgets('a piece dragged back to its tray cancels on $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = GameController(rng: Random(1));
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: game,
+            settings: AppSettingsController(),
+            onMenu: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pieces = find.byType(PieceCells);
+      final board = find.byType(BoardView);
+      final rect = tester.getRect(board);
+      final start = tester.getCenter(pieces.first);
+      final finger = await tester.startGesture(start);
+      await finger.moveTo(rect.center);
+      await tester.pump();
+      final lift = rect.center.dy - tester.getBottomLeft(pieces.last).dy;
+      expect(lift, inInclusiveRange(27.99, 80.01));
+      await finger.moveTo(start);
+      await tester.pump();
+      expect(tester.widget<BoardView>(board).preview?.valid, isFalse);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(game.piecesPlaced, 0);
+      final next = await tester.startGesture(start);
+      final lastCell = rect.bottomLeft + Offset(1.5 * rect.width / 8, lift);
+      expect(lastCell.dy, lessThan(start.dy - 18));
+      await next.moveTo(lastCell);
+      await tester.pump();
+      expect(tester.widget<BoardView>(board).preview?.cells, {(7, 1)});
+      await next.up();
+      await tester.pumpAndSettle();
+      expect(game.lastPlacedCells, {(7, 1)});
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets(
     'a drag reuses tray availability until a move changes the board',
     (tester) async {
@@ -62,7 +115,7 @@ void main() {
       final finger = await tester.startGesture(tester.getCenter(pieces.first));
       for (var r = 7; r >= 0; r--) {
         await finger.moveTo(
-          rect.topLeft + Offset(cell / 2, cell * (r + 1) + 80),
+          rect.topLeft + Offset(cell / 2, cell * (r + 1) + dragLift(tester)),
         );
         await tester.pump();
         expect(game.searches, before);
@@ -107,7 +160,9 @@ void main() {
       final rect = tester.getRect(board);
       final cell = rect.width / 8;
       final finger = await tester.startGesture(tester.getCenter(pieces.first));
-      await finger.moveTo(rect.topLeft + Offset(cell / 2, cell + 80));
+      await finger.moveTo(
+        rect.topLeft + Offset(cell / 2, cell + dragLift(tester)),
+      );
       await tester.pump();
       expect(find.byKey(const ValueKey('preview-line-0-1')), findsOneWidget);
       expect(find.text('+11'), findsOneWidget);
@@ -162,7 +217,9 @@ void main() {
           );
           final rect = tester.getRect(board);
           final cell = rect.width / 8;
-          await finger.moveTo(rect.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+          await finger.moveTo(
+            rect.topLeft + Offset(1.5 * cell, 2 * cell + dragLift(tester)),
+          );
           await tester.pump();
           expect(tester.widget<BoardView>(board).preview?.valid, isTrue);
           return finger;
@@ -208,7 +265,9 @@ void main() {
       final cell = board.width / 8;
       final pieces = find.byType(PieceCells);
       final finger = await tester.startGesture(tester.getCenter(pieces.first));
-      await finger.moveTo(board.topLeft + Offset(3 * cell, 2 * cell + 80));
+      await finger.moveTo(
+        board.topLeft + Offset(3 * cell, 2 * cell + dragLift(tester)),
+      );
       await tester.pump();
       expect(tester.widget<PieceCells>(pieces.last).opacity, lessThan(0.5));
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);
@@ -238,7 +297,9 @@ void main() {
     final cell = rect.width / 8;
     final pieces = find.byType(PieceCells);
     final finger = await tester.startGesture(tester.getCenter(pieces.first));
-    await finger.moveTo(rect.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+    await finger.moveTo(
+      rect.topLeft + Offset(1.5 * cell, 2 * cell + dragLift(tester)),
+    );
     await tester.pump();
     final board = tester.widget<BoardView>(boardFinder);
     expect(board.preview?.cells, {(1, 1)});
@@ -323,7 +384,9 @@ void main() {
         final finger = await tester.startGesture(
           tester.getCenter(find.byType(PieceCells).first),
         );
-        await finger.moveTo(board.bottomRight + Offset(-board.width / 16, 80));
+        await finger.moveTo(
+          board.bottomRight + Offset(-board.width / 16, dragLift(tester)),
+        );
         await finger.up();
         await tester.pumpAndSettle();
         expect(game.lastPlacedCells, {(7, 7)}, reason: '$locale');
@@ -355,7 +418,9 @@ void main() {
     final finger = await tester.startGesture(
       tester.getCenter(find.byType(PieceCells).first),
     );
-    await finger.moveTo(board.topLeft + Offset(cell / 2, cell + 80));
+    await finger.moveTo(
+      board.topLeft + Offset(cell / 2, cell + dragLift(tester)),
+    );
     await tester.pump();
     expect(find.text('+21'), findsOneWidget);
     expect(find.text('Комбо ×2'), findsOneWidget);
@@ -407,7 +472,9 @@ void main() {
     final cell = board.width / 8;
     final finger = await tester.startGesture(tile.center + const Offset(23, 0));
     await finger.moveBy(const Offset(0, -40));
-    await finger.moveTo(board.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+    await finger.moveTo(
+      board.topLeft + Offset(1.5 * cell, 2 * cell + dragLift(tester)),
+    );
     await finger.up();
     await tester.pumpAndSettle();
     expect(game.lastPlacedCells, {(1, 1)});
@@ -441,7 +508,9 @@ void main() {
           pointer: pointer,
         );
         await finger.moveBy(const Offset(0, -40));
-        await finger.moveTo(board.topLeft + target + const Offset(0, 80));
+        await finger.moveTo(
+          board.topLeft + target + Offset(0, dragLift(tester)),
+        );
         await tester.pump();
         return finger;
       }

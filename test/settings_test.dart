@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'drag_helper.dart';
 import 'test_locale_helper.dart';
 
 class _DelayedImport extends MediaImportService {
@@ -153,7 +154,8 @@ Future<void> _dragTrayPieceToAnchor(
   final boardTopLeft = boardBox.localToGlobal(Offset.zero);
   final cell = boardBox.size.width / 8;
   final target =
-      boardTopLeft + Offset(col * cell + cell / 2, row * cell + cell + 80);
+      boardTopLeft +
+      Offset(col * cell + cell / 2, row * cell + cell + dragLift(tester));
   final start = tester.getCenter(find.byType(PieceCells).first);
   final gesture = await tester.startGesture(start);
   await tester.pump(const Duration(milliseconds: 50));

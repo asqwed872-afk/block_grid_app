@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'drag_helper.dart';
 import 'test_locale_helper.dart';
 
 class FakeGameSnapshotStore implements GameSnapshotStore {
@@ -675,7 +676,9 @@ void main() {
           final drag = await tester.startGesture(
             tester.getCenter(find.byType(PieceCells).first),
           );
-          await drag.moveTo(rect.topLeft + Offset(1.5 * cell, 2 * cell + 80));
+          await drag.moveTo(
+            rect.topLeft + Offset(1.5 * cell, 2 * cell + dragLift(tester)),
+          );
           await tester.pump();
           expect(
             tester.widget<BoardView>(find.byType(BoardView)).preview?.valid,
@@ -961,7 +964,11 @@ void main() {
           tester.getCenter(find.byType(PieceCells).first),
         );
         await finger.moveTo(
-          rect.topLeft + Offset(1.5 * rect.width / 8, 2 * rect.width / 8 + 80),
+          rect.topLeft +
+              Offset(
+                1.5 * rect.width / 8,
+                2 * rect.width / 8 + dragLift(tester),
+              ),
         );
         await tester.pump();
         expect(
