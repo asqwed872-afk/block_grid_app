@@ -1,5 +1,6 @@
 {
   "@@locale": "de",
+  "saveWarningTitle": "Speicherfehler",
   "howToPlay": "Spielregeln",
   "helpDrag": "Ziehe die Formen auf freie Felder. Sobald alle drei liegen, bekommst du neue.",
   "helpLines": "Fülle eine Reihe oder Spalte, um sie zu entfernen. Jedes gesetzte Feld bringt 1 Punkt.",

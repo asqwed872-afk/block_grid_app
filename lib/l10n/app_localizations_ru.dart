@@ -10,6 +10,9 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get saveWarningTitle => 'Сбой сохранения';
+
+  @override
   String get howToPlay => 'Как играть';
 
   @override

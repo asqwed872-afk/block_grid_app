@@ -1,5 +1,6 @@
 {
   "@@locale": "pt",
+  "saveWarningTitle": "Erro ao guardar",
   "howToPlay": "Como jogar",
   "helpDrag": "Arrasta as peças para casas vazias. Coloca as três para receberes novas peças.",
   "helpLines": "Completa uma fila ou coluna para a eliminar. Cada casa que ocupas vale 1 ponto.",

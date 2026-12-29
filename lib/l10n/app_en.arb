@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "saveWarningTitle": "Save failed",
   "howToPlay": "How to play",
   "helpDrag": "Drag pieces onto empty cells. Use all three to get a new set.",
   "helpLines": "Fill a row or column to clear it. Each cell you place earns 1 point.",

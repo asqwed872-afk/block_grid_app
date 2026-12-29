@@ -10,6 +10,9 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get saveWarningTitle => 'Erro ao guardar';
+
+  @override
   String get howToPlay => 'Como jogar';
 
   @override
@@ -314,6 +317,9 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get saveWarningTitle => 'Erro ao salvar';
 
   @override
   String get howToPlay => 'Como jogar';

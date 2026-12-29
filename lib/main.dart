@@ -311,11 +311,18 @@ class _AppRootState extends State<AppRoot> {
     return AnimatedBuilder(
       animation: Listenable.merge([widget.controller, widget.settings]),
       builder: (context, _) {
+        final warning =
+            widget.controller.saveFailed || widget.controller.bestSaveFailed;
         return Column(
           children: [
-            Expanded(child: _currentScreen(context)),
-            if (widget.controller.saveFailed ||
-                widget.controller.bestSaveFailed)
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: warning,
+                child: _currentScreen(context),
+              ),
+            ),
+            if (warning)
               SaveWarning(
                 message: widget.controller.saveFailed
                     ? AppLocalizations.of(context).saveFailed

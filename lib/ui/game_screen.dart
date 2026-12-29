@@ -49,6 +49,7 @@ class _GameScreenState extends State<GameScreen>
   int? _dragSlot;
   final _ghostTopLeft = ValueNotifier(Offset.zero); // in stack coordinates
   PlacementPreview? _preview;
+  Rect? _previewBoard;
   double get _dragOpacity {
     final preview = _preview;
     if (preview == null) return 0.9;
@@ -175,11 +176,13 @@ class _GameScreenState extends State<GameScreen>
       local.dx - piece.def.width * _cellSize / 2,
       local.dy - piece.def.height * _cellSize - _ghostLift,
     );
-    final boardOrigin = _toStackLocal(boardBox.localToGlobal(Offset.zero));
+    final globalOrigin = boardBox.localToGlobal(Offset.zero);
+    final boardOrigin = _toStackLocal(globalOrigin);
     if (boardOrigin == null) return;
 
     final anchorCol = ((ghost.dx - boardOrigin.dx) / _cellSize).round();
     final anchorRow = ((ghost.dy - boardOrigin.dy) / _cellSize).round();
+    _previewBoard = globalOrigin & boardBox.size;
 
     // The piece follows every pointer move. Only a new cell needs a preview.
     _ghostTopLeft.value = ghost;
@@ -244,11 +247,16 @@ class _GameScreenState extends State<GameScreen>
     if (slot == null) return;
     final preview = _preview;
     final fromGhost = _ghostTopLeft.value;
+    final box = _boardKey.currentContext?.findRenderObject() as RenderBox?;
+    // A save warning can resize the board between the last move and release.
+    final sameBoard =
+        box != null &&
+        _previewBoard == (box.localToGlobal(Offset.zero) & box.size);
     setState(() {
       _dragSlot = null;
       _preview = null;
     });
-    if (!place || preview == null || !preview.valid) {
+    if (!place || !sameBoard || preview == null || !preview.valid) {
       _startReturn(slot, fromGhost);
       return;
     }

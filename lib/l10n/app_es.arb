@@ -1,5 +1,6 @@
 {
   "@@locale": "es",
+  "saveWarningTitle": "Error al guardar",
   "howToPlay": "Cómo jugar",
   "helpDrag": "Arrastra las piezas a casillas vacías. Coloca las tres para recibir otras nuevas.",
   "helpLines": "Completa una fila o columna para eliminarla. Cada casilla que ocupas vale 1 punto.",

@@ -10,6 +10,9 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get saveWarningTitle => 'Échec de la sauvegarde';
+
+  @override
   String get howToPlay => 'Comment jouer';
 
   @override

@@ -798,6 +798,76 @@ void main() {
       expect(store.stored?.board[0], 3);
     });
 
+    testWidgets(
+      'a late save warning during a drag keeps a usable board at large font sizes',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 480);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final store = FakeGameSnapshotStore();
+        final game = GameController(gameStore: store, rng: Random(1));
+        await game.newGame();
+        game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+        await tester.pumpWidget(
+          localizedApp(
+            locale: const Locale('de'),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 480),
+                textScaler: TextScaler.linear(1.8),
+                padding: EdgeInsets.only(top: 24, bottom: 16),
+              ),
+              child: AppRoot(
+                controller: game,
+                settings: AppSettingsController(),
+              ),
+            ),
+          ),
+        );
+        final play = find.byType(FilledButton).first;
+        await tester.ensureVisible(play);
+        await tester.pumpAndSettle();
+        await tester.tap(play);
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(find.byType(BoardView));
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(PieceCells).first),
+        );
+        await finger.moveTo(
+          rect.topLeft + Offset(1.5 * rect.width / 8, 2 * rect.width / 8 + 80),
+        );
+        await tester.pump();
+        expect(
+          tester.widget<BoardView>(find.byType(BoardView)).preview?.valid,
+          isTrue,
+        );
+        store.failWrites = true;
+        await game.saveCurrentGame();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byType(BoardView)).width,
+          greaterThanOrEqualTo(144),
+        );
+        await finger.up();
+        expect(game.piecesPlaced, 0);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Speicherfehler'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(game.saveFailed, isTrue);
+        store.failWrites = false;
+        await tester.tap(find.byTooltip('Erneut versuchen'));
+        await tester.pumpAndSettle();
+        expect(game.saveFailed, isFalse);
+        expect(tester.getRect(find.byType(BoardView)), rect);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
     test('retry after a failed restart removes the previous game', () async {
       final store = FakeGameSnapshotStore();
       final game = GameController(gameStore: store);

@@ -10,6 +10,9 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get saveWarningTitle => 'Speicherfehler';
+
+  @override
   String get howToPlay => 'Spielregeln';
 
   @override

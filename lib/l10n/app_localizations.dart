@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @saveWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed'**
+  String get saveWarningTitle;
+
   /// No description provided for @howToPlay.
   ///
   /// In en, this message translates to:
