@@ -53,6 +53,45 @@ void main() {
   });
 
   group('placement', () {
+    test('preview matches a filled board copy at every legal anchor for all shapes', () {
+      final rng = Random(42);
+      final game = GameController(rng: rng);
+      for (final cls in PieceClass.values) {
+        for (final piece in PieceCatalog.byClass(cls)) {
+          game.tray[0] = TrayPiece(piece, 1);
+          for (var row = 0; row <= 8 - piece.height; row++) {
+            for (var col = 0; col <= 8 - piece.width; col++) {
+              final board = List.generate(
+                64,
+                (_) => rng.nextInt(5) == 0 ? -1 : 0,
+              );
+              for (final (dr, dc) in piece.cells) {
+                board[(row + dr) * 8 + col + dc] = -1;
+              }
+              game.board = List.of(board);
+              final preview = game.previewAt(0, row, col);
+              final where = '${piece.id} at ($row, $col)';
+              expect(preview.valid, isTrue, reason: where);
+              expect(game.board, board, reason: where);
+              for (final (dr, dc) in piece.cells) {
+                board[(row + dr) * 8 + col + dc] = 1;
+              }
+              final rows = <int>{};
+              final cols = <int>{};
+              for (var i = 0; i < 8; i++) {
+                if (!board.sublist(i * 8, i * 8 + 8).contains(-1)) rows.add(i);
+                if (!List.generate(8, (j) => board[8 * j + i]).contains(-1)) {
+                  cols.add(i);
+                }
+              }
+              expect(preview.rowsToClear, rows, reason: where);
+              expect(preview.colsToClear, cols, reason: where);
+            }
+          }
+        }
+      }
+    });
+
     test('rejects out-of-bounds and overlapping anchors', () {
       final c = controllerWith(['E02', 'E01', 'E01']); // XX horizontal
       expect(c.canPlace(byId('E02'), 0, 7), isFalse); // col 8 OOB

@@ -348,13 +348,21 @@ class GameController extends ChangeNotifier {
     }
     final rows = <int>{};
     final cols = <int>{};
-    bool filled(int r, int c) =>
-        cells.contains((r, c)) || board[r * _n + c] != -1;
-    for (var r = 0; r < _n; r++) {
-      if (List.generate(_n, (c) => filled(r, c)).every((v) => v)) rows.add(r);
+    // Stop at the first gap instead of allocating 16 lists on every drag step.
+    bool fullLine(int row, int col, int dr, int dc) {
+      for (var i = 0; i < _n; i++) {
+        if (board[row * _n + col] == -1 && !cells.contains((row, col))) {
+          return false;
+        }
+        row += dr;
+        col += dc;
+      }
+      return true;
     }
-    for (var c = 0; c < _n; c++) {
-      if (List.generate(_n, (r) => filled(r, c)).every((v) => v)) cols.add(c);
+
+    for (var i = 0; i < _n; i++) {
+      if (fullLine(i, 0, 0, 1)) rows.add(i);
+      if (fullLine(0, i, 1, 0)) cols.add(i);
     }
     return PlacementPreview(
       valid: true,
