@@ -98,6 +98,7 @@ class _GameScreenState extends State<GameScreen>
   int? _returnSlot;
   double _returnTrayCell = 30;
   bool _confirmingRestart = false;
+  bool _routeActive = true;
   late int _entryPlacement;
   int? _resumedTray;
   List<bool>? _trayAvailability;
@@ -123,6 +124,15 @@ class _GameScreenState extends State<GameScreen>
     _rememberEntry();
     _c.addListener(_invalidateTray);
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Error details and other dialogs can cover the board without pausing
+    // the Android activity.
+    _routeActive = ModalRoute.isCurrentOf(context) ?? true;
+    if (!_routeActive) _discardGesture();
     _syncTimer(WidgetsBinding.instance.lifecycleState);
   }
 
@@ -141,7 +151,8 @@ class _GameScreenState extends State<GameScreen>
 
   void _syncTimer(AppLifecycleState? state) {
     _c.setClockRunning(
-      !_confirmingRestart &&
+      _routeActive &&
+          !_confirmingRestart &&
           (state == null || state == AppLifecycleState.resumed),
     );
   }
@@ -823,6 +834,7 @@ class _GameScreenState extends State<GameScreen>
         onPointerDown: (event) {
           final state = WidgetsBinding.instance.lifecycleState;
           if (event.buttons != kPrimaryButton ||
+              !_routeActive ||
               _confirmingRestart ||
               (state != null && state != AppLifecycleState.resumed)) {
             return;

@@ -988,7 +988,11 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         final store = FakeGameSnapshotStore();
-        final game = GameController(gameStore: store, rng: Random(1));
+        final game = GameController(
+          gameStore: store,
+          rng: Random(1),
+          runClock: tester.binding.clock.stopwatch(),
+        );
         await game.newGame();
         game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
         await tester.pumpWidget(
@@ -1043,8 +1047,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsOneWidget);
         expect(tester.takeException(), isNull);
+        final whenOpened = game.elapsedSeconds;
+        await tester.pump(const Duration(seconds: 10));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump(const Duration(seconds: 5));
+        expect(game.elapsedSeconds, whenOpened);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 1));
+        expect(game.elapsedSeconds, greaterThan(whenOpened));
         expect(game.saveFailed, isTrue);
         store.failWrites = false;
         await tester.tap(find.byTooltip('Erneut versuchen'));
