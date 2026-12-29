@@ -28,11 +28,13 @@ class FakeGameSnapshotStore implements GameSnapshotStore {
   Completer<void>? blockedSave;
   bool failWrites = false;
   bool failReads = false;
+  int reads = 0;
   int saves = 0;
   int clears = 0;
 
   @override
   Future<GameSnapshot?> load() async {
+    reads++;
     if (blockedRead != null) await blockedRead!.future;
     if (failReads) throw Exception('Storage unavailable');
     return stored;
@@ -193,6 +195,7 @@ void main() {
         final oldGame = store.stored;
         store.failReads = true;
         final game = GameController(gameStore: store);
+        tester.binding.resetFirstFrameSent();
         await tester.pumpWidget(
           GameStartup(
             app: BlockGridApp(
@@ -206,6 +209,8 @@ void main() {
             ),
           ),
         );
+        await tester.pump();
+        expect(tester.binding.sendFramesToEngine, isTrue);
         await tester.pumpAndSettle();
         expect(find.text('Играть'), findsNothing);
         final scaffold = find.byType(Scaffold);
@@ -221,7 +226,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Повторить'), findsOneWidget);
         store.failReads = false;
+        final read = store.blockedRead = Completer<void>();
         await tester.tap(find.text('Повторить'));
+        await tester.tap(find.text('Повторить'));
+        await tester.pump();
+        expect(store.reads, 3, reason: 'Two failures and a single retry');
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        read.complete();
         await tester.pumpAndSettle();
         expect(find.text('Продолжить'), findsOneWidget);
         expect(find.text('Счёт: 173'), findsOneWidget);

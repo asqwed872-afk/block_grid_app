@@ -97,8 +97,9 @@ class _GameStartupState extends State<GameStartup> {
 
   @override
   Widget build(BuildContext context) {
+    final attempt = _loading;
     return FutureBuilder<bool>(
-      future: _loading,
+      future: attempt,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Directionality(
@@ -140,9 +141,13 @@ class _GameStartupState extends State<GameStartup> {
                           ),
                           const SizedBox(height: 20),
                           FilledButton.icon(
-                            onPressed: () => setState(() {
-                              _loading = _load();
-                            }),
+                            onPressed: () {
+                              // Ignore a second tap before the next frame.
+                              if (_loading != attempt) return;
+                              setState(() {
+                                _loading = _load();
+                              });
+                            },
                             icon: const Icon(Icons.refresh),
                             label: Text(l10n.retrySave),
                           ),
