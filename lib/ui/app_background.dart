@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import '../game/settings_store.dart';
 
 class AppVisuals {
+  // Keep small labels legible even over a completely white photograph.
+  static const photoShade = Color(0xB5000000);
+
   static bool usesDarkPalette(AppSettings settings) {
     return settings.themeCode != 'light' ||
         settings.customBackgroundPath.isNotEmpty;
@@ -91,16 +94,22 @@ class AppBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (path.isNotEmpty && File(path).existsSync()) ...[
-            Image.file(
-              File(path),
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          if (path.isNotEmpty)
+            DecoratedBox(
+              key: const ValueKey('background-photo'),
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: FileImage(File(path)),
+                  fit: BoxFit.cover,
+                  colorFilter: const ColorFilter.mode(
+                    AppVisuals.photoShade,
+                    BlendMode.srcOver,
+                  ),
+                  // A deleted or unreadable photo leaves the base visible.
+                  onError: (_, _) {},
+                ),
+              ),
             ),
-            const ColoredBox(color: Color(0x8C000000)),
-          ],
           child,
         ],
       ),

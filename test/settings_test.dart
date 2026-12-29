@@ -1094,6 +1094,33 @@ void main() {
     expect(audio.events, isEmpty);
   });
 
+  test(
+    'custom photo shade protects labels against the brightest background',
+    () {
+      const settings = AppSettings(
+        themeCode: 'light',
+        customBackgroundPath: 'photo.jpg',
+      );
+      final scheme = AppVisuals.themeFor(settings).colorScheme;
+      final surface = Color.alphaBlend(AppVisuals.photoShade, Colors.white);
+      for (final foreground in [
+        scheme.onSurface,
+        scheme.onSurfaceVariant,
+        scheme.primary,
+        Colors.amberAccent,
+      ]) {
+        final contrast =
+            (foreground.computeLuminance() + 0.05) /
+            (surface.computeLuminance() + 0.05);
+        expect(
+          contrast,
+          greaterThanOrEqualTo(4.5),
+          reason: '$foreground on $surface',
+        );
+      }
+    },
+  );
+
   testWidgets('themes and broken custom background path apply safely', (
     tester,
   ) async {
@@ -1161,8 +1188,16 @@ void main() {
       '/missing/bg.jpg',
     );
     expect(find.byType(Image), findsNothing);
+    final photo = tester.widget<DecoratedBox>(
+      find.byKey(const ValueKey('background-photo')),
+    );
+    final image = (photo.decoration as BoxDecoration).image!;
+    expect(image.image, FileImage(File('/missing/bg.jpg')));
+    expect(image.onError, isNotNull);
+    expect(image.fit, BoxFit.cover);
     await settings.clearCustomBackground();
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('background-photo')), findsNothing);
     expect(
       tester
           .widget<DecoratedBox>(find.byKey(const ValueKey('background-base')))
