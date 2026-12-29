@@ -244,7 +244,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   double _trayCellFor(TrayPiece piece, double slotWidth) => min(
-    34.0,
+    _cellSize.clamp(18.0, 34.0),
     min(
       (slotWidth - 20) / piece.def.width,
       min(108.0, _trayHeight - 12) / piece.def.height,
@@ -633,7 +633,7 @@ class _GameScreenState extends State<GameScreen>
   ) {
     final moved = _c.placementSeq != _entryPlacement;
     _trayHeight = (constraints.maxHeight - constraints.maxWidth + 8).clamp(
-      96.0,
+      constraints.maxHeight < 296 ? 80.0 : 96.0,
       132.0,
     );
     // The centered board leaves (height - size) / 2

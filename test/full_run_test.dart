@@ -113,6 +113,8 @@ void main() {
             shapes.add(piece.id);
             final rect = tester.getRect(board);
             final cell = rect.width / 8;
+            final artwork = tester.widget<PieceCells>(pieces.at(index));
+            expect(artwork.cellSize, lessThanOrEqualTo(cell), reason: reason);
             final start = tester.getCenter(pieces.at(index));
             final finger = await tester.startGesture(start);
             await finger.moveTo(rect.center);
