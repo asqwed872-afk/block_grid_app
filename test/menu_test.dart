@@ -22,6 +22,42 @@ Future<GameController> pumped(WidgetTester tester, {int best = 0}) async {
 }
 
 void main() {
+  testWidgets(
+    'a double tap cannot stack dialogs or deal twice on play and replay',
+    (tester) async {
+      final game = await pumped(tester);
+      Future<void> doubleTap(Finder target) async {
+        await tester.tap(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+
+      await doubleTap(find.text('Настройки'));
+      await doubleTap(find.text('Язык'));
+      await back();
+      expect(find.byType(SimpleDialog), findsNothing);
+      await back();
+      expect(find.text('Играть'), findsOneWidget);
+      await doubleTap(find.byTooltip('Как играть'));
+      await back();
+      expect(find.byType(AlertDialog), findsNothing);
+      final before = game.traySeq;
+      await doubleTap(find.text('Играть'));
+      expect(game.traySeq, before + 1);
+      game.gameOver = true;
+      game.notifyListeners();
+      await tester.pumpAndSettle();
+      await doubleTap(find.text('Играть снова'));
+      expect(game.traySeq, before + 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('long wrapped statistics leave both summary actions on screen', (
     tester,
   ) async {

@@ -310,6 +310,13 @@ class _AppRootState extends State<AppRoot> {
     setState(() => _inMenu = true);
   }
 
+  void _enterGame({required bool restart}) {
+    // Two taps can arrive before Flutter replaces the menu.
+    if (!_inMenu) return;
+    setState(() => _inMenu = false);
+    if (restart) unawaited(widget.controller.newGame());
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -360,13 +367,11 @@ class _AppRootState extends State<AppRoot> {
             : null,
         savedScore: widget.controller.score,
         onContinue: widget.controller.canContinue
-            ? () => setState(() => _inMenu = false)
+            ? () => _enterGame(restart: false)
             : null,
-        onPlay: () {
-          unawaited(widget.controller.newGame());
-          setState(() => _inMenu = false);
-        },
+        onPlay: () => _enterGame(restart: true),
         onSettings: () {
+          if (!_inMenu) return;
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => SettingsScreen(

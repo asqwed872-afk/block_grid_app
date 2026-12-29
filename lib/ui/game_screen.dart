@@ -700,7 +700,9 @@ class _GameScreenState extends State<GameScreen>
           return RunSummaryScreen(
             game: _c,
             animationsEnabled: _animationsEnabled,
-            onPlayAgain: _startNewGame,
+            onPlayAgain: () {
+              if (_c.gameOver) _startNewGame();
+            },
             onMenu: widget.onMenu == null ? null : _returnToMenu,
           );
         }
