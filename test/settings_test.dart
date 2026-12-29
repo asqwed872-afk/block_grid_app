@@ -875,6 +875,50 @@ void main() {
     },
   );
 
+  testWidgets(
+    'screen readers distinguish volume sliders and sound action buttons',
+    (tester) async {
+      await tester.pumpWidget(
+        localizedApp(
+          home: SettingsScreen(
+            game: GameController(),
+            settings: AppSettingsController(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Громкость эффектов'),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      final effects = tester.getSemantics(
+        find.bySemanticsLabel('Громкость эффектов'),
+      );
+      final music = tester.getSemantics(
+        find.bySemanticsLabel('Громкость музыки'),
+      );
+      expect(effects.getSemanticsData().value, '80%');
+      expect(music.getSemanticsData().value, '30%');
+      final section = find.text('Свои звуки');
+      await tester.ensureVisible(section);
+      await tester.pumpAndSettle();
+      await tester.tap(section);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Прослушать').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Установка блока, Прослушать'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Установка блока, Выбрать файл'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('toggles update settings state and persist', (tester) async {
     final store = FakeSettingsStore();
     final settings = AppSettingsController(store: store);

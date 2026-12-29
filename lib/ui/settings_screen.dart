@@ -374,12 +374,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _sectionTitle(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontSize: 13,
-        fontWeight: FontWeight.bold,
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     ),
   );
@@ -391,23 +394,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required ValueChanged<double> onChanged,
     required String valueLabel,
   }) {
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(title)),
-              const SizedBox(width: 8),
-              Text(valueLabel),
-            ],
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                Expanded(child: Text(title)),
+                const SizedBox(width: 8),
+                Text(valueLabel),
+              ],
+            ),
           ),
-          Slider(
-            value: value,
-            divisions: 10,
-            label: valueLabel,
-            onChanged: onChanged,
+          MergeSemantics(
+            child: Semantics(
+              label: title,
+              child: Slider(
+                value: value,
+                divisions: 10,
+                label: valueLabel,
+                semanticFormatterCallback: (v) =>
+                    l10n.volumePercent((v * 100).round()),
+                onChanged: onChanged,
+              ),
+            ),
           ),
         ],
       ),
@@ -420,6 +433,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     GameSoundAction action,
   ) {
     final path = _customSoundPath(action);
+    final title = _soundTitle(l10n, action);
+    Widget actionLabel(String label) =>
+        Text(label, semanticsLabel: '$title, $label');
     final fileName = path.isEmpty
         ? l10n.soundStandard
         : path.split(RegExp(r'[/\\]')).last;
@@ -437,7 +453,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_soundTitle(l10n, action)),
+                    Text(title),
                     Text(
                       fileName,
                       maxLines: 1,
@@ -462,14 +478,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? () => _previewAction(context, action)
                     : null,
                 icon: const Icon(Icons.play_arrow, size: 18),
-                label: Text(l10n.previewSound),
+                label: actionLabel(l10n.previewSound),
               ),
               TextButton.icon(
                 onPressed: _pendingImport == null
                     ? () => _importMedia(context, sound: action)
                     : null,
                 icon: _importIcon(_soundActionKey(action), Icons.folder_open),
-                label: Text(l10n.chooseSound),
+                label: actionLabel(l10n.chooseSound),
               ),
               if (path.isNotEmpty)
                 TextButton.icon(
@@ -477,7 +493,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? null
                       : () => _resetSound(context, action),
                   icon: const Icon(Icons.restore, size: 18),
-                  label: Text(l10n.resetSound),
+                  label: actionLabel(l10n.resetSound),
                 ),
             ],
           ),
