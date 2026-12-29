@@ -930,6 +930,10 @@ void main() {
     await settings.selectTheme('light');
     await settings.setCustomBackgroundPath('/missing/bg.jpg');
     await tester.pumpAndSettle();
+    final fallback = tester.widget<DecoratedBox>(
+      find.byKey(const ValueKey('background-base')),
+    );
+    expect(fallback.decoration, AppVisuals.baseDecoration('dark'));
     expect(tester.takeException(), isNull);
     expect(
       Theme.of(tester.element(find.byType(MenuScreen))).brightness,
@@ -943,6 +947,18 @@ void main() {
       '/missing/bg.jpg',
     );
     expect(find.byType(Image), findsNothing);
+    await settings.clearCustomBackground();
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DecoratedBox>(find.byKey(const ValueKey('background-base')))
+          .decoration,
+      AppVisuals.baseDecoration('light'),
+    );
+    expect(
+      Theme.of(tester.element(find.byType(MenuScreen))).brightness,
+      Brightness.light,
+    );
   });
 
   testWidgets('reset record cancel keeps best, confirm clears only best', (

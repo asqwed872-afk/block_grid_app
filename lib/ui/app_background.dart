@@ -75,35 +75,35 @@ class AppBackground extends StatelessWidget {
   final AppSettings settings;
   final Widget child;
 
-  const AppBackground({
-    super.key,
-    required this.settings,
-    required this.child,
-  });
+  const AppBackground({super.key, required this.settings, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final base = AppVisuals.baseDecoration(settings.themeCode);
     final path = settings.customBackgroundPath;
-    if (path.isNotEmpty) {
-      final file = File(path);
-      if (file.existsSync()) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(decoration: base),
+    // A custom photo uses light text, even if the previous theme was light.
+    // Keep a dark surface behind it while loading and on decode failure.
+    final base = AppVisuals.baseDecoration(
+      path.isEmpty ? settings.themeCode : 'dark',
+    );
+    return DecoratedBox(
+      key: const ValueKey('background-base'),
+      decoration: base,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (path.isNotEmpty && File(path).existsSync()) ...[
             Image.file(
-              file,
+              File(path),
               fit: BoxFit.cover,
+              excludeFromSemantics: true,
               gaplessPlayback: true,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
             const ColoredBox(color: Color(0x8C000000)),
-            child,
           ],
-        );
-      }
-    }
-    return DecoratedBox(decoration: base, child: child);
+          child,
+        ],
+      ),
+    );
   }
 }
