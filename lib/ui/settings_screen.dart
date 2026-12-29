@@ -571,12 +571,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            current.customBackgroundPath.isNotEmpty
-                ? l10n.backgroundCustom
-                : l10n.backgroundStandard,
-            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-          ),
+          if (current.customBackgroundPath.isNotEmpty)
+            Semantics(
+              selected: true,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.backgroundCustom,
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Text(
+              l10n.backgroundStandard,
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+            ),
         ],
       ),
     );
@@ -589,6 +611,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, _) {
         final l10n = AppLocalizations.of(context);
         final current = settings.settings;
+        final activeTheme = current.customBackgroundPath.isEmpty
+            ? current.themeCode
+            : null;
         final scheme = Theme.of(context).colorScheme;
         final canReset = game.best > 0 && !_resettingBest;
         return Scaffold(
@@ -734,10 +759,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        code == current.themeCode
+                        code == activeTheme
                             ? Icons.radio_button_checked
                             : Icons.radio_button_unchecked,
-                        color: code == current.themeCode
+                        color: code == activeTheme
                             ? scheme.primary
                             : scheme.onSurfaceVariant,
                       ),
@@ -746,7 +771,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   title: Text(_themeName(l10n, code)),
-                  selected: code == current.themeCode,
+                  selected: code == activeTheme,
                   onTap: _pendingImport == 'background'
                       ? null
                       : () => _selectTheme(context, code),

@@ -841,6 +841,55 @@ void main() {
     },
   );
 
+  testWidgets('a custom background is the only selected option until removed', (
+    tester,
+  ) async {
+    final service = _DelayedImport();
+    final settings = AppSettingsController(
+      initial: const AppSettings(
+        customBackgroundPath: 'background_24.jpg',
+        themeCode: 'light',
+      ),
+    );
+    await tester.pumpWidget(
+      localizedApp(
+        home: SettingsScreen(
+          game: GameController(),
+          settings: settings,
+          media: service,
+        ),
+      ),
+    );
+    final choose = find.text('Выбрать фон');
+    await tester.scrollUntilVisible(
+      choose,
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(choose);
+    await tester.pump();
+    service.selection.completeError(
+      const MediaImportException(MediaImportError.writeFailed),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Проверьте свободное место'), findsOneWidget);
+    expect(settings.customBackgroundPath, 'background_24.jpg');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    final light = find.widgetWithText(ListTile, 'Светлая');
+    await tester.ensureVisible(light);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(light).selected, isFalse);
+    expect(find.text('Свой фон'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+    await tester.tap(find.text('Убрать свой фон'));
+    await tester.pumpAndSettle();
+    expect(settings.customBackgroundPath, isEmpty);
+    expect(tester.widget<ListTile>(light).selected, isTrue);
+    expect(find.byIcon(Icons.check_circle_outline), findsNothing);
+  });
+
   testWidgets('late import after leaving settings discards only the new copy', (
     tester,
   ) async {
