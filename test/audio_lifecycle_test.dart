@@ -64,6 +64,55 @@ void main() {
   tearDown(() => audio.dispose());
 
   test(
+    'an effect still loading when the app pauses cannot resume by itself',
+    () async {
+      final effect = players['sfx_0']!..loading = Completer<void>();
+      final start = audio.playPlace();
+      await effect.started.future;
+      await audio.pauseMusic();
+      await audio.resumeMusic();
+      effect.loading!.complete();
+      await start;
+      expect(effect.state, PlayerState.stopped);
+    },
+  );
+
+  test(
+    'mute and volume changes reach effects that are still loading',
+    () async {
+      final effect = players['sfx_0']!..loading = Completer<void>();
+      final start = audio.playClear();
+      await effect.started.future;
+      await audio.applySettings(const AppSettings(sfxVolume: 0.1));
+      effect.loading!.complete();
+      await start;
+      expect(effect.volume, 0.1);
+      final second = players['sfx_1']!..loading = Completer<void>();
+      final click = audio.playClick();
+      await second.started.future;
+      await audio.applySettings(const AppSettings(sfxEnabled: false));
+      second.loading!.complete();
+      await click;
+      expect(second.state, PlayerState.stopped);
+      expect(effect.state, PlayerState.stopped);
+    },
+  );
+
+  test('reusing a busy player leaves the newest effect playing', () async {
+    final effect = players['sfx_0']!..loading = Completer<void>();
+    final start = audio.playPlace();
+    await effect.started.future;
+    await audio.playClear();
+    await audio.playCombo(2);
+    await audio.playClick();
+    final last = audio.playLose();
+    effect.loading!.complete();
+    await Future.wait([start, last]);
+    expect(effect.assets.last, 'audio/lose.wav');
+    expect(effect.state, PlayerState.playing);
+  });
+
+  test(
     'a background event during playback startup wins over the start',
     () async {
       const enabled = AppSettings(musicEnabled: true);

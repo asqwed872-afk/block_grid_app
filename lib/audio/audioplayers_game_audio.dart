@@ -17,6 +17,8 @@ class AssetGameAudio implements GameAudio {
   );
 
   final List<AudioPlayer> _sfxPool;
+  final _sfxQueues = List.generate(_sfxPoolSize, (_) => Future.value(false));
+  int _sfxEpoch = 0;
   final AudioPlayer _musicPlayer;
   AppSettings _settings = const AppSettings();
   Future<void> _musicQueue = Future<void>.value();
@@ -60,43 +62,67 @@ class AssetGameAudio implements GameAudio {
     }
   }
 
-  Future<bool> _playOnPool(Source source, double volume) async {
-    if (_disposed) return false;
-    final player = _sfxPool[_nextSfx % _sfxPool.length];
-    _nextSfx++;
+  Future<bool> _playOnPool(Source source, {double? volume}) {
+    if (_disposed) return Future.value(false);
+    final index = _nextSfx++ % _sfxPool.length;
+    final epoch = _sfxEpoch;
+    // Effects can overlap on different players, but a slow start must finish
+    // before another effect takes over the same player.
+    return _sfxQueues[index] = _sfxQueues[index].then(
+      (_) => _startEffect(_sfxPool[index], source, volume, epoch),
+    );
+  }
+
+  Future<bool> _startEffect(
+    AudioPlayer player,
+    Source source,
+    double? volume,
+    int epoch,
+  ) async {
+    bool cancelled() =>
+        _disposed || (volume != 0 && (!_sfxActive || epoch != _sfxEpoch));
+    if (cancelled()) return false;
     try {
       await player.stop();
-      if (_disposed || (volume > 0 && !_sfxActive)) return false;
+      if (cancelled()) return false;
+      final initialVolume = _settings.sfxVolume;
       await player.play(
         source,
-        volume: volume.clamp(0.0, 1.0).toDouble(),
+        volume: (volume ?? initialVolume).clamp(0.0, 1.0).toDouble(),
         ctx: _sfxContext,
       );
+      if (cancelled()) {
+        await player.stop();
+        return false;
+      }
+      if (volume == null && initialVolume != _settings.sfxVolume) {
+        await player.setVolume(_settings.sfxVolume);
+      }
       return true;
     } catch (_) {
       return false;
     }
   }
 
-  Future<bool> _playBuiltin(GameSoundAction action, double volume) {
-    return _playOnPool(AssetSource(_builtinAsset(action)), volume);
-  }
-
-  Future<void> _playAction(GameSoundAction action) async {
-    if (!_sfxActive) return;
-    final volume = _settings.sfxVolume;
+  // Return whether the requested sound played, even if a fallback was audible.
+  Future<bool> _playAction(GameSoundAction action) async {
+    if (!_sfxActive) return false;
+    final epoch = _sfxEpoch;
     final custom = _customPath(action);
     if (custom.isNotEmpty) {
       try {
         if (await File(custom).exists()) {
-          final ok = await _playOnPool(DeviceFileSource(custom), volume);
-          if (ok) return;
+          if (epoch != _sfxEpoch) return false;
+          final ok = await _playOnPool(DeviceFileSource(custom));
+          if (ok) return true;
         }
       } catch (_) {
         // Fall through to the built-in sound.
       }
     }
-    await _playBuiltin(action, volume);
+    if (epoch != _sfxEpoch) return false;
+    final played = await _playOnPool(AssetSource(_builtinAsset(action)));
+    return custom.isEmpty && played;
   }
 
   @override
@@ -105,6 +131,7 @@ class AssetGameAudio implements GameAudio {
     final wasAudible = _sfxActive;
     final previous = _settings;
     _settings = settings;
+    if (wasAudible && !_sfxActive) _sfxEpoch++;
     await Future.wait([
       if (previous.musicEnabled != settings.musicEnabled ||
           previous.musicVolume != settings.musicVolume)
@@ -183,7 +210,7 @@ class AssetGameAudio implements GameAudio {
   @override
   Future<void> playCombo(int multiplier) async {
     if (!_sfxActive) return;
-    await _playOnPool(AssetSource('audio/combo.wav'), _settings.sfxVolume);
+    await _playOnPool(AssetSource('audio/combo.wav'));
   }
 
   @override
@@ -192,28 +219,11 @@ class AssetGameAudio implements GameAudio {
   @override
   Future<void> playClick() async {
     if (!_sfxActive) return;
-    await _playOnPool(AssetSource('audio/click.wav'), _settings.sfxVolume);
+    await _playOnPool(AssetSource('audio/click.wav'));
   }
 
   @override
-  Future<bool> previewAction(GameSoundAction action) async {
-    if (!_sfxActive) return false;
-    final volume = _settings.sfxVolume;
-    final custom = _customPath(action);
-    if (custom.isNotEmpty) {
-      try {
-        if (await File(custom).exists()) {
-          final ok = await _playOnPool(DeviceFileSource(custom), volume);
-          if (ok) return true;
-        }
-      } catch (_) {
-        // Fall through to built-in fallback.
-      }
-      await _playBuiltin(action, volume);
-      return false;
-    }
-    return _playBuiltin(action, volume);
-  }
+  Future<bool> previewAction(GameSoundAction action) => _playAction(action);
 
   @override
   Future<bool> previewFile(String path, {double? volume}) async {
@@ -222,7 +232,7 @@ class AssetGameAudio implements GameAudio {
       if (!await File(path).exists()) return false;
       return await _playOnPool(
         DeviceFileSource(path),
-        _sfxActive ? volume ?? _settings.sfxVolume : 0,
+        volume: _sfxActive ? volume : 0,
       );
     } catch (_) {
       return false;
@@ -233,6 +243,7 @@ class AssetGameAudio implements GameAudio {
   Future<void> pauseMusic() async {
     if (_disposed) return;
     _suspended = true;
+    _sfxEpoch++;
     await Future.wait([_queueMusicUpdate(), _updatePlayingEffects()]);
   }
 
@@ -248,6 +259,7 @@ class AssetGameAudio implements GameAudio {
     if (_disposed) return;
     _disposed = true;
     await _musicQueue;
+    await Future.wait(_sfxQueues);
     for (final player in _sfxPool) {
       try {
         await player.dispose();
