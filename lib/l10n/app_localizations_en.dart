@@ -23,7 +23,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpDrag =>
-      'Drag pieces onto empty cells. Use all three to get a new set.';
+      'Drag pieces to empty cells. To cancel, lift your finger over the center of the tray. Place all three pieces to get a new set.';
 
   @override
   String get helpLines =>
@@ -265,7 +265,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeBackground => 'Remove custom background';
 
   @override
-  String get backgroundTooLargeError => 'Image is too large (max 10 MB).';
+  String get backgroundTooLargeError =>
+      'Choose an image up to 10 MB and 40 megapixels.';
 
   @override
   String get backgroundInvalidError =>
@@ -302,7 +303,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get difficultyHint =>
-      'Adaptive difficulty changes how often easy and hard pieces appear during a run. With it off, the base odds stay at 50% easy, 35% medium and 15% hard.';
+      'The first two sets have no hard pieces. Adaptation adjusts the mix as you play. With it off, the base odds are 50% easy, 35% medium and 15% hard.';
 
   @override
   String get difficultyOff => 'Off';

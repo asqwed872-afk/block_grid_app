@@ -134,7 +134,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpDrag.
   ///
   /// In en, this message translates to:
-  /// **'Drag pieces onto empty cells. Use all three to get a new set.'**
+  /// **'Drag pieces to empty cells. To cancel, lift your finger over the center of the tray. Place all three pieces to get a new set.'**
   String get helpDrag;
 
   /// No description provided for @helpLines.
@@ -584,7 +584,7 @@ abstract class AppLocalizations {
   /// No description provided for @backgroundTooLargeError.
   ///
   /// In en, this message translates to:
-  /// **'Image is too large (max 10 MB).'**
+  /// **'Choose an image up to 10 MB and 40 megapixels.'**
   String get backgroundTooLargeError;
 
   /// No description provided for @backgroundInvalidError.
@@ -638,7 +638,7 @@ abstract class AppLocalizations {
   /// No description provided for @difficultyHint.
   ///
   /// In en, this message translates to:
-  /// **'Adaptive difficulty changes how often easy and hard pieces appear during a run. With it off, the base odds stay at 50% easy, 35% medium and 15% hard.'**
+  /// **'The first two sets have no hard pieces. Adaptation adjusts the mix as you play. With it off, the base odds are 50% easy, 35% medium and 15% hard.'**
   String get difficultyHint;
 
   /// No description provided for @difficultyOff.

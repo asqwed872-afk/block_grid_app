@@ -23,7 +23,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpDrag =>
-      'Перетаскивайте фигуры на пустые клетки. Поставьте все три, чтобы получить новые.';
+      'Перетащите фигуру на пустые клетки. Чтобы отменить ход, отпустите палец в центре лотка. Поставьте все три фигуры, чтобы получить новые.';
 
   @override
   String get helpLines =>
@@ -268,7 +268,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backgroundTooLargeError =>
-      'Изображение слишком большое (максимум 10 МБ).';
+      'Выберите изображение до 10 МБ и не более 40 мегапикселей.';
 
   @override
   String get backgroundInvalidError =>
@@ -305,7 +305,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get difficultyHint =>
-      'Адаптация меняет шансы простых и сложных фигур по ходу партии. При выключенной адаптации базовые шансы остаются 50%, 35% и 15% для простых, средних и сложных фигур.';
+      'В первых двух тройках нет сложных фигур. Затем адаптация меняет шансы по ходу партии. Без неё базовые шансы составляют 50% для простых, 35% для средних и 15% для сложных фигур.';
 
   @override
   String get difficultyOff => 'Выкл.';

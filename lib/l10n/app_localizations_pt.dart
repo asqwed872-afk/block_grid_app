@@ -23,7 +23,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get helpDrag =>
-      'Arrasta as peças para casas vazias. Coloca as três para receberes novas peças.';
+      'Arrasta as peças para casas vazias. Para cancelar, levanta o dedo no centro da bandeja. Coloca as três peças para receberes outras.';
 
   @override
   String get helpLines =>
@@ -268,7 +268,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get removeBackground => 'Remover fundo personalizado';
 
   @override
-  String get backgroundTooLargeError => 'A imagem é muito grande (máx. 10 MB).';
+  String get backgroundTooLargeError =>
+      'Escolhe uma imagem até 10 MB e 40 megapíxeis.';
 
   @override
   String get backgroundInvalidError =>
@@ -305,7 +306,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get difficultyHint =>
-      'A dificuldade adaptativa altera a frequência das peças fáceis e difíceis. Com a adaptação desligada, as probabilidades de base são de 50% para as peças fáceis, 35% para as médias e 15% para as difíceis.';
+      'Os dois primeiros conjuntos não têm peças difíceis. A adaptação ajusta a frequência durante a partida. Sem ela, as probabilidades de base são de 50% para peças fáceis, 35% para médias e 15% para difíceis.';
 
   @override
   String get difficultyOff => 'Desligada';
@@ -338,7 +339,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get helpDrag =>
-      'Arraste as peças para as casas vazias. Coloque as três para receber novas peças.';
+      'Arraste as peças para casas vazias. Para cancelar, levante o dedo no centro da bandeja. Coloque as três peças para receber outras.';
 
   @override
   String get helpLines =>
@@ -583,7 +584,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get removeBackground => 'Remover fundo personalizado';
 
   @override
-  String get backgroundTooLargeError => 'A imagem é muito grande (máx. 10 MB).';
+  String get backgroundTooLargeError =>
+      'Escolha uma imagem de até 10 MB e 40 megapixels.';
 
   @override
   String get backgroundInvalidError =>
@@ -620,7 +622,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get difficultyHint =>
-      'A dificuldade adaptativa altera a frequência das peças fáceis e difíceis. Com a adaptação desativada, as chances básicas são de 50% para peças fáceis, 35% para médias e 15% para difíceis.';
+      'Os dois primeiros grupos não têm peças difíceis. A adaptação ajusta a frequência durante a partida. Sem ela, as chances básicas são de 50% para peças fáceis, 35% para médias e 15% para difíceis.';
 
   @override
   String get difficultyOff => 'Desligada';

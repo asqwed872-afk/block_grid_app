@@ -23,7 +23,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get helpDrag =>
-      'Arrastra las piezas a casillas vacías. Coloca las tres para recibir otras nuevas.';
+      'Arrastra las piezas a casillas vacías. Para cancelar, levanta el dedo en el centro de la bandeja. Coloca las tres piezas para recibir otras nuevas.';
 
   @override
   String get helpLines =>
@@ -269,7 +269,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get backgroundTooLargeError =>
-      'La imagen es demasiado grande (máx. 10 MB).';
+      'Elige una imagen de hasta 10 MB y 40 megapíxeles.';
 
   @override
   String get backgroundInvalidError =>
@@ -306,7 +306,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get difficultyHint =>
-      'La dificultad adaptativa cambia la frecuencia de las piezas fáciles y difíciles. Al desactivarla, las probabilidades base son del 50 % para las fáciles, 35 % para las medias y 15 % para las difíciles.';
+      'Los dos primeros grupos no incluyen piezas difíciles. La adaptación ajusta la frecuencia durante la partida. Sin ella, las probabilidades base son del 50 % para las fáciles, 35 % para las medias y 15 % para las difíciles.';
 
   @override
   String get difficultyOff => 'Desactivada';

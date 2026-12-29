@@ -24,7 +24,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get helpDrag =>
-      'Faites glisser les pièces sur les cases libres. Placez les trois pour en recevoir de nouvelles.';
+      'Glissez les pièces sur les cases libres. Pour annuler, relevez le doigt au centre du bac. Placez les trois pièces pour en recevoir de nouvelles.';
 
   @override
   String get helpLines =>
@@ -269,7 +269,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get backgroundTooLargeError =>
-      'L\'image est trop volumineuse (max. 10 Mo).';
+      'Choisissez une image de 10 Mo et 40 mégapixels maximum.';
 
   @override
   String get backgroundInvalidError =>
@@ -306,7 +306,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get difficultyHint =>
-      'La difficulté adaptative modifie la fréquence des pièces faciles et difficiles. Sans adaptation, les probabilités de base restent de 50 % pour les pièces faciles, 35 % pour les moyennes et 15 % pour les difficiles.';
+      'Les deux premiers lots ne contiennent aucune pièce difficile. L’adaptation ajuste la répartition en cours de partie. Sans elle, les chances de base sont de 50 % pour les pièces faciles, 35 % pour les moyennes et 15 % pour les difficiles.';
 
   @override
   String get difficultyOff => 'Désactivée';

@@ -70,6 +70,10 @@ void main() {
       expect(examples, findsNWidgets(2));
       expect(tester.widget<BoardView>(examples.first).preview?.linesToClear, 2);
       expect(find.text('+31'), findsOneWidget);
+      expect(
+        find.textContaining('отпустите палец в центре лотка'),
+        findsOneWidget,
+      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Счёт: 76'), findsOneWidget);

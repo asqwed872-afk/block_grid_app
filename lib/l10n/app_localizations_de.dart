@@ -24,7 +24,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpDrag =>
-      'Ziehe die Formen auf freie Felder. Sobald alle drei liegen, bekommst du neue.';
+      'Ziehe die Formen auf freie Felder. Zum Abbrechen lass in der Mitte der Ablage los. Nach drei Formen bekommst du neue.';
 
   @override
   String get helpLines =>
@@ -270,7 +270,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get removeBackground => 'Eigenen Hintergrund entfernen';
 
   @override
-  String get backgroundTooLargeError => 'Bild ist zu groß (max. 10 MB).';
+  String get backgroundTooLargeError =>
+      'Wähle ein Bild mit höchstens 10 MB und 40 Megapixeln.';
 
   @override
   String get backgroundInvalidError =>
@@ -307,7 +308,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get difficultyHint =>
-      'Die Anpassung ändert, wie oft leichte und schwere Teile erscheinen. Ohne Anpassung bleiben die Grundchancen bei 50 % für leichte, 35 % für mittlere und 15 % für schwere Teile.';
+      'Die ersten beiden Dreiergruppen enthalten keine schweren Formen. Die Anpassung verändert die Verteilung im Spiel. Ohne sie gelten 50 % für leichte, 35 % für mittlere und 15 % für schwere Formen als Grundwerte.';
 
   @override
   String get difficultyOff => 'Aus';
