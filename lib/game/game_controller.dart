@@ -200,7 +200,11 @@ class GameController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> saveCurrentGame() {
+  Future<void> saveCurrentGame() async {
+    await Future.wait([_saveRun(), _retryFailedBest()]);
+  }
+
+  Future<void> _saveRun() {
     if (gameOver) return clearSavedGame();
     if (!hasActiveRun) return _pendingWrite;
     return _writeSnapshot(_toSnapshot());
@@ -208,9 +212,19 @@ class GameController extends ChangeNotifier {
 
   Future<void> retrySave() async {
     await Future.wait([
-      if (saveFailed) _lastWriteWasClear ? clearSavedGame() : saveCurrentGame(),
-      if (bestSaveFailed) _saveBest(best),
+      if (saveFailed) _lastWriteWasClear ? clearSavedGame() : _saveRun(),
+      _retryFailedBest(),
     ]);
+  }
+
+  // The app can pause while the record write is still in flight. Give it
+  // one retry unless a newer record, reset or retry is already queued.
+  Future<void> _retryFailedBest() async {
+    final pending = _pendingBestWrite;
+    await pending;
+    if (!_disposed && pending == _pendingBestWrite && bestSaveFailed) {
+      await _saveBest(best);
+    }
   }
 
   Future<void> clearSavedGame() {

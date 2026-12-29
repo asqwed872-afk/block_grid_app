@@ -13,12 +13,14 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeStore implements BestScoreStore {
   int value;
   bool failSave = false;
+  int attempts = 0;
   Completer<void>? blockedSave;
   FakeStore(this.value);
   @override
   Future<int> load() async => value;
   @override
   Future<void> save(int v) async {
+    attempts++;
     if (blockedSave != null) await blockedSave!.future;
     if (failSave) throw StateError('Save failed');
     value = v;
@@ -377,6 +379,46 @@ void main() {
         expect(c.bestSaveFailed, isFalse);
       },
     );
+
+    test(
+      'pausing retries a failed record once and never rewrites a saved record',
+      () async {
+        final store = FakeStore(0)..failSave = true;
+        final game = GameController(store: store);
+        game.tray[0] = TrayPiece(byId('E01'), 0);
+        game.place(0, 0, 0);
+        await game.saveCurrentGame();
+        expect(store.attempts, 2);
+        expect(game.bestSaveFailed, isTrue);
+        store.failSave = false;
+        await Future.wait([game.saveCurrentGame(), game.retrySave()]);
+        expect(store.attempts, 3);
+        expect(store.value, 1);
+        expect(game.bestSaveFailed, isFalse);
+        await game.saveCurrentGame();
+        expect(store.attempts, 3);
+      },
+    );
+
+    test('a pending pause retry cannot undo an intentional reset', () async {
+      final store = FakeStore(0)
+        ..blockedSave = Completer<void>()
+        ..failSave = true;
+      final game = GameController(store: store);
+      game.tray[0] = TrayPiece(byId('E01'), 0);
+      game.place(0, 0, 0);
+      final pause = game.saveCurrentGame();
+      final reset = game.resetBest();
+      store.blockedSave!.complete();
+      await pause;
+      expect(await reset, isTrue);
+      store.failSave = false;
+      await game.saveCurrentGame();
+      expect(store.attempts, 1);
+      expect(store.value, 0);
+      expect(game.best, 0);
+      expect(game.bestSaveFailed, isFalse);
+    });
 
     test('a delayed write cannot undo a later reset', () async {
       final store = FakeStore(0)..blockedSave = Completer<void>();
