@@ -509,7 +509,7 @@ void main() {
       for (var col = 1; col < 8; col++) {
         c.board[3 * 8 + col] = 1;
       }
-      c.elapsedSeconds++;
+      c.tickSecond();
       expect(c.elapsedSeconds, 1);
       expect(c.place(0, 3, 0), isTrue);
       expect(c.piecesPlaced, 1);

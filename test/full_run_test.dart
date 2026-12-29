@@ -232,7 +232,7 @@ void main() {
           expect(game.score + projected.gained, score, reason: label);
           lines += full.length;
           moves++;
-          game.elapsedSeconds++;
+          game.tickSecond();
           expect(game.place(slot, row, col), isTrue, reason: label);
           expect(game.score, score, reason: label);
           expect(game.streak, streak, reason: label);

@@ -125,6 +125,11 @@ class GameController extends ChangeNotifier {
     }
   }
 
+  /// Advance a manually driven run without resetting a partial second.
+  void tickSecond() {
+    if (hasActiveRun && !gameOver && !_runClock.isRunning) _savedSeconds++;
+  }
+
   GameSnapshot _toSnapshot() {
     return GameSnapshot(
       board: List<int>.from(board),

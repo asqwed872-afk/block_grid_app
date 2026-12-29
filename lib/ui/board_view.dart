@@ -100,6 +100,12 @@ class BoardView extends StatelessWidget {
     final linePreview = previewLinesEnabled && valid ? preview : null;
     final clearRows = linePreview?.rowsToClear ?? const <int>{};
     final clearCols = linePreview?.colsToClear ?? const <int>{};
+    // A standalone board may not have a tray color. Use the same fallback
+    // for every valid anchor when hints are off, regardless of line clears.
+    const highlight = Color(0xFFFFF59D);
+    final validColor =
+        previewColor ??
+        (previewLinesEnabled ? const Color(0xAA69F0AE) : highlight);
     final emptyCellColor = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFF263238)
         : const Color(0xFFD5DDE4);
@@ -173,10 +179,8 @@ class BoardView extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: (clearRows.contains(r) || clearCols.contains(c))
-                            ? const Color(0xFFFFF59D)
-                            : (valid
-                                  ? previewColor ?? const Color(0xAA69F0AE)
-                                  : const Color(0xAAFF5252)),
+                            ? highlight
+                            : (valid ? validColor : const Color(0xAAFF5252)),
                         border: Border.all(
                           width: 2,
                           color: valid

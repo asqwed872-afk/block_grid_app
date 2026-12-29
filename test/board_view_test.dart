@@ -134,7 +134,7 @@ void main() {
     expect(pieceColor.a, greaterThan(lineColor.a));
   });
 
-  testWidgets('disabled line preview keeps the ordinary valid piece color', (
+  testWidgets('disabled line preview keeps piece validity preview', (
     tester,
   ) async {
     final board = List.filled(64, -1);
@@ -153,7 +153,6 @@ void main() {
             board: board,
             size: 320,
             preview: preview,
-            previewColor: pieceColors[3],
             previewLinesEnabled: false,
           ),
         ),
@@ -164,8 +163,38 @@ void main() {
     expect(find.byKey(const ValueKey('preview-piece-1-0')), findsOneWidget);
     expect(
       _colorOf(tester, const ValueKey('preview-piece-1-0')),
-      pieceColors[3],
+      const Color(0xFFFFF59D),
     );
+  });
+
+  testWidgets('disabled hints never change the supplied piece color', (
+    tester,
+  ) async {
+    for (final clears in [true, false]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BoardView(
+              board: List.filled(64, -1),
+              size: 320,
+              preview: PlacementPreview(
+                valid: true,
+                anchorRow: 1,
+                anchorCol: 0,
+                cells: const {(1, 0)},
+                rowsToClear: clears ? const {1} : const {},
+              ),
+              previewColor: pieceColors[3],
+              previewLinesEnabled: false,
+            ),
+          ),
+        ),
+      );
+      expect(
+        _colorOf(tester, const ValueKey('preview-piece-1-0')),
+        pieceColors[3],
+      );
+    }
   });
 
   testWidgets('disabled animations renders static cells without tweens', (
