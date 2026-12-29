@@ -1,5 +1,6 @@
 {
   "@@locale": "pt",
+  "firstMoveHint": "Arraste uma peça para o tabuleiro",
   "summaryNoCombo": "Sem combos",
   "expandWindow": "Aumente a janela para continuar a jogar.",
   "mediaWriteFailed": "Não foi possível guardar uma cópia no dispositivo. Verifica o espaço livre e tenta novamente.",

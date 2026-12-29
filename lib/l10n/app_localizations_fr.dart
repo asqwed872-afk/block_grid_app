@@ -10,6 +10,9 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get firstMoveHint => 'Faites glisser une pièce sur la grille';
+
+  @override
   String get summaryNoCombo => 'Aucun combo';
 
   @override

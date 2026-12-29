@@ -706,27 +706,71 @@ class _GameScreenState extends State<GameScreen>
       _cellSize,
     );
     final slotWidth = constraints.maxWidth / 3;
+    final gap = (constraints.maxHeight - _trayHeight - size) / 2;
+    final showHint =
+        gap >= 36 &&
+        _c.best == 0 &&
+        _c.piecesPlaced == 0 &&
+        dragged == null &&
+        _returnPiece == null &&
+        _c.board.every((cell) => cell == -1);
     return Column(
       children: [
         Expanded(
-          child: Center(
-            child: RepaintBoundary(
-              child: BoardView(
-                key: _boardKey,
-                board: _c.board,
-                size: size,
-                preview: _preview,
-                previewColor: dragged == null
-                    ? null
-                    : BoardPalette.of(context).piece(dragged.colorIndex),
-                placedCells: moved ? _c.lastPlacedCells : const {},
-                clearedRows: moved ? _c.lastClearedRows : const {},
-                clearedCols: moved ? _c.lastClearedCols : const {},
-                placementSeq: _c.placementSeq,
-                animationsEnabled: _animationsEnabled,
-                previewLinesEnabled: widget.settings.previewLinesEnabled,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: RepaintBoundary(
+                  child: BoardView(
+                    key: _boardKey,
+                    board: _c.board,
+                    size: size,
+                    preview: _preview,
+                    previewColor: dragged == null
+                        ? null
+                        : BoardPalette.of(context).piece(dragged.colorIndex),
+                    placedCells: moved ? _c.lastPlacedCells : const {},
+                    clearedRows: moved ? _c.lastClearedRows : const {},
+                    clearedCols: moved ? _c.lastClearedCols : const {},
+                    placementSeq: _c.placementSeq,
+                    animationsEnabled: _animationsEnabled,
+                    previewLinesEnabled: widget.settings.previewLinesEnabled,
+                  ),
+                ),
               ),
-            ),
+              if (showHint)
+                Positioned(
+                  bottom: 0,
+                  left: 16,
+                  right: 16,
+                  height: gap,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 19,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            AppLocalizations.of(context).firstMoveHint,
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
         SizedBox(

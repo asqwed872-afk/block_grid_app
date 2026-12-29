@@ -10,6 +10,9 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get firstMoveHint => 'Ziehe eine Form aufs Spielfeld';
+
+  @override
   String get summaryNoCombo => 'Keine Combo';
 
   @override

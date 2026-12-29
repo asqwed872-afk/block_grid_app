@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "firstMoveHint": "Drag a piece onto the board",
   "summaryNoCombo": "No combos",
   "expandWindow": "Enlarge the window to keep playing.",
   "mediaWriteFailed": "Couldn’t save a copy on this device. Check free space and try again.",

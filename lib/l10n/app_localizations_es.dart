@@ -10,6 +10,9 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get firstMoveHint => 'Arrastra una pieza al tablero';
+
+  @override
   String get summaryNoCombo => 'Sin combos';
 
   @override

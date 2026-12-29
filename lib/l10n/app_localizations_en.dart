@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get firstMoveHint => 'Drag a piece onto the board';
+
+  @override
   String get summaryNoCombo => 'No combos';
 
   @override

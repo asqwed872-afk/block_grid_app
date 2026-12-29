@@ -10,6 +10,9 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get firstMoveHint => 'Перетащите фигуру на поле';
+
+  @override
   String get summaryNoCombo => 'Без комбо';
 
   @override

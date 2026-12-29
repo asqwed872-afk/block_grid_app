@@ -23,6 +23,54 @@ class _CountingGame extends GameController {
 }
 
 void main() {
+  testWidgets(
+    'the first move hint uses only free space and never shifts the board',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 744);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = GameController(rng: Random(1));
+      await game.newGame();
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(controller: game, settings: AppSettingsController()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final hint = find.text('Перетащите фигуру на поле');
+      final board = find.byType(BoardView);
+      final pieces = find.byType(PieceCells);
+      final rect = tester.getRect(board);
+      expect(tester.getTopLeft(hint).dy, greaterThan(rect.bottom));
+      expect(
+        tester.getBottomLeft(hint).dy,
+        lessThan(tester.getTopLeft(pieces.first).dy),
+      );
+      final finger = await tester.startGesture(tester.getCenter(pieces.first));
+      await finger.moveTo(rect.center);
+      await tester.pump();
+      expect(hint, findsNothing);
+      expect(tester.getRect(board), rect);
+      await finger.cancel();
+      await tester.pumpAndSettle();
+      expect(hint, findsOneWidget);
+      tester.view.physicalSize = const Size(320, 480);
+      await tester.pumpAndSettle();
+      expect(hint, findsNothing);
+      tester.view.physicalSize = const Size(360, 744);
+      await tester.pumpAndSettle();
+      expect(game.place(0, 0, 0), isTrue);
+      await tester.pumpAndSettle();
+      expect(hint, findsNothing);
+      expect(tester.getRect(board), rect);
+      await game.newGame();
+      await tester.pumpAndSettle();
+      expect(hint, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('a tiny split window pauses play and restores the same board', (
     tester,
   ) async {

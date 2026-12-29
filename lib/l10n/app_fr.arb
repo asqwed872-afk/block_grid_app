@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "firstMoveHint": "Faites glisser une pièce sur la grille",
   "summaryNoCombo": "Aucun combo",
   "expandWindow": "Agrandissez la fenêtre pour continuer à jouer.",
   "mediaWriteFailed": "Impossible d’enregistrer une copie sur cet appareil. Vérifiez l’espace disponible et réessayez.",

@@ -107,6 +107,12 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @firstMoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a piece onto the board'**
+  String get firstMoveHint;
+
   /// No description provided for @summaryNoCombo.
   ///
   /// In en, this message translates to:
