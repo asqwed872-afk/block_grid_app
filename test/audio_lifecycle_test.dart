@@ -30,7 +30,9 @@ class _Player extends Fake implements AudioPlayer {
   }) async {
     if (!started.isCompleted) started.complete();
     if (loading != null) await loading!.future;
-    assets.add((source as AssetSource).path);
+    assets.add(
+      source is DeviceFileSource ? source.path : (source as AssetSource).path,
+    );
     this.volume = volume ?? this.volume;
     state = PlayerState.playing;
   }
@@ -62,6 +64,37 @@ void main() {
     music = players['music']!;
   });
   tearDown(() => audio.dispose());
+
+  test('silent validation stops the imported file immediately', () async {
+    await audio.applySettings(const AppSettings(sfxEnabled: false));
+    const path = 'assets/audio/place.wav';
+    expect(await audio.previewFile(path), isTrue);
+    final player = players['sfx_0']!;
+    expect(player.assets, [path]);
+    expect(player.volume, 0);
+    expect(player.state, PlayerState.stopped);
+  });
+
+  test(
+    'zero music volume skips startup and pauses an active loop until audible',
+    () async {
+      const silent = AppSettings(musicEnabled: true, musicVolume: 0);
+      final audible = silent.copyWith(musicVolume: 0.4);
+      await audio.applySettings(silent);
+      expect(music.assets, isEmpty);
+      await audio.applySettings(audible);
+      expect(music.state, PlayerState.playing);
+      await audio.applySettings(silent);
+      expect(music.state, PlayerState.paused);
+      await audio.pauseMusic();
+      await audio.applySettings(audible);
+      expect(music.state, PlayerState.paused);
+      await audio.resumeMusic();
+      expect(music.state, PlayerState.playing);
+      expect(music.volume, 0.4);
+      expect(music.assets, hasLength(1));
+    },
+  );
 
   test(
     'an effect still loading when the app pauses cannot resume by itself',

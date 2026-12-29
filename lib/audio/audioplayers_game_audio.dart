@@ -91,6 +91,12 @@ class AssetGameAudio implements GameAudio {
         volume: (volume ?? initialVolume).clamp(0.0, 1.0).toDouble(),
         ctx: _sfxContext,
       );
+      // Imported sounds can be validated silently even when effects are off.
+      // Do not leave a potentially long file running at zero volume.
+      if (volume == 0) {
+        await player.stop();
+        return !_disposed;
+      }
       if (cancelled()) {
         await player.stop();
         return false;
@@ -165,6 +171,12 @@ class AssetGameAudio implements GameAudio {
     return _musicQueue;
   }
 
+  bool get _musicAudible =>
+      !_disposed &&
+      !_suspended &&
+      _settings.musicEnabled &&
+      _settings.musicVolume > 0;
+
   Future<void> _syncMusic() async {
     if (_disposed) return;
     try {
@@ -172,14 +184,14 @@ class AssetGameAudio implements GameAudio {
         if (_musicStarted) await _musicPlayer.stop();
         _musicStarted = false;
         _musicPaused = false;
-      } else if (_suspended) {
+      } else if (!_musicAudible) {
         if (_musicStarted && !_musicPaused) {
           await _musicPlayer.pause();
           _musicPaused = true;
         }
       } else if (!_musicStarted) {
         await _musicPlayer.setReleaseMode(ReleaseMode.loop);
-        if (_disposed || _suspended || !_settings.musicEnabled) return;
+        if (!_musicAudible) return;
         await _musicPlayer.play(
           AssetSource(_musicAsset),
           volume: _settings.musicVolume,
@@ -188,10 +200,7 @@ class AssetGameAudio implements GameAudio {
         _musicPaused = false;
       } else {
         await _musicPlayer.setVolume(_settings.musicVolume);
-        if (_musicPaused &&
-            !_suspended &&
-            !_disposed &&
-            _settings.musicEnabled) {
+        if (_musicPaused && _musicAudible) {
           await _musicPlayer.resume();
           _musicPaused = false;
         }
