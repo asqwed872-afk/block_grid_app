@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../game/game_controller.dart';
 import '../l10n/app_localizations.dart';
+import 'board_view.dart';
 
 /// Replaces the playfield so its actions and drag targets leave the widget tree.
 class RunSummaryScreen extends StatelessWidget {
@@ -66,6 +67,60 @@ class RunSummaryScreen extends StatelessWidget {
   String get _time {
     final seconds = game.elapsedSeconds;
     return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  void _viewBoard(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final board = List<int>.of(game.board);
+    final remaining = game.tray.nonNulls.toList();
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        scrollable: true,
+        title: Text(l10n.gameOver),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.noMoves),
+            const SizedBox(height: 16),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: BoardView(
+                board: board,
+                size: 288,
+                preview: null,
+                animationsEnabled: false,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final piece in remaining)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: PieceCells(
+                        def: piece.def,
+                        cellSize: 20,
+                        colorIndex: piece.colorIndex,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _stat(IconData icon, String label) => Padding(
@@ -163,6 +218,15 @@ class RunSummaryScreen extends StatelessWidget {
                 Icons.grid_view_rounded,
                 l10n.summaryPieces(game.piecesPlaced),
               ),
+              if (game.tray.any((piece) => piece != null)) ...[
+                const Divider(color: Color(0x3394DCCC)),
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: _mint),
+                  onPressed: () => _viewBoard(context),
+                  icon: const Icon(Icons.grid_on_rounded, size: 19),
+                  label: Text(l10n.viewBoard, textAlign: TextAlign.center),
+                ),
+              ],
             ],
           ),
         ),

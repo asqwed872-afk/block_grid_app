@@ -10,6 +10,12 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get viewBoard => 'Ver tablero final';
+
+  @override
+  String get noMoves => 'Ninguna de las piezas restantes cabe en el tablero.';
+
+  @override
   String get saveWarningTitle => 'Error al guardar';
 
   @override

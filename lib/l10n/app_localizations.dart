@@ -107,6 +107,18 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @viewBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'View final board'**
+  String get viewBoard;
+
+  /// No description provided for @noMoves.
+  ///
+  /// In en, this message translates to:
+  /// **'None of the remaining pieces fit on the board.'**
+  String get noMoves;
+
   /// No description provided for @saveWarningTitle.
   ///
   /// In en, this message translates to:

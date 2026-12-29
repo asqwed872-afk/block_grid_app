@@ -10,6 +10,13 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get viewBoard => 'Voir la grille finale';
+
+  @override
+  String get noMoves =>
+      'Aucune des pièces restantes ne peut être placée sur la grille.';
+
+  @override
   String get saveWarningTitle => 'Échec de la sauvegarde';
 
   @override

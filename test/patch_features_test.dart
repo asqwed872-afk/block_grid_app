@@ -656,6 +656,27 @@ void main() {
       expect(find.text('Счёт: 31'), findsOneWidget);
       expect(find.text('Очищено линий: 2'), findsOneWidget);
       expect(store.stored, isNull);
+      final finalBoard = List.of(game.board);
+      await tester.tap(find.text('Посмотреть поле'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('На поле нет места ни для одной из оставшихся фигур.'),
+        findsOneWidget,
+      );
+      final view = tester.widget<BoardView>(find.byType(BoardView));
+      expect(view.board, finalBoard);
+      expect(view.preview, isNull);
+      expect(tester.widget<PieceCells>(find.byType(PieceCells)).def.id, 'H03');
+      await tester.drag(find.byType(PieceCells), const Offset(0, -160));
+      await tester.pumpAndSettle();
+      expect(game.board, finalBoard);
+      expect(game.score, 31);
+      expect(game.gameOver, isTrue);
+      expect(store.stored, isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Итоги забега'), findsOneWidget);
+      expect(find.byType(BoardView), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Играть'), findsOneWidget);

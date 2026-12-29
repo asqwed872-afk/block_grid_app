@@ -1,5 +1,7 @@
 {
   "@@locale": "fr",
+  "viewBoard": "Voir la grille finale",
+  "noMoves": "Aucune des pièces restantes ne peut être placée sur la grille.",
   "saveWarningTitle": "Échec de la sauvegarde",
   "howToPlay": "Comment jouer",
   "helpDrag": "Faites glisser les pièces sur les cases libres. Placez les trois pour en recevoir de nouvelles.",

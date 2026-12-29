@@ -1,5 +1,7 @@
 {
   "@@locale": "es",
+  "viewBoard": "Ver tablero final",
+  "noMoves": "Ninguna de las piezas restantes cabe en el tablero.",
   "saveWarningTitle": "Error al guardar",
   "howToPlay": "Cómo jugar",
   "helpDrag": "Arrastra las piezas a casillas vacías. Coloca las tres para recibir otras nuevas.",

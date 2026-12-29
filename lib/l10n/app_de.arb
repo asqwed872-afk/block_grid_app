@@ -1,5 +1,7 @@
 {
   "@@locale": "de",
+  "viewBoard": "Spielfeld ansehen",
+  "noMoves": "Keine der übrigen Formen passt mehr auf das Spielfeld.",
   "saveWarningTitle": "Speicherfehler",
   "howToPlay": "Spielregeln",
   "helpDrag": "Ziehe die Formen auf freie Felder. Sobald alle drei liegen, bekommst du neue.",

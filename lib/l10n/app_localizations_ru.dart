@@ -10,6 +10,12 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get viewBoard => 'Посмотреть поле';
+
+  @override
+  String get noMoves => 'На поле нет места ни для одной из оставшихся фигур.';
+
+  @override
   String get saveWarningTitle => 'Сбой сохранения';
 
   @override

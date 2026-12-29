@@ -1,5 +1,7 @@
 {
   "@@locale": "pt",
+  "viewBoard": "Ver tabuleiro final",
+  "noMoves": "Nenhuma das peças restantes cabe no tabuleiro.",
   "saveWarningTitle": "Erro ao guardar",
   "howToPlay": "Como jogar",
   "helpDrag": "Arrasta as peças para casas vazias. Coloca as três para receberes novas peças.",
