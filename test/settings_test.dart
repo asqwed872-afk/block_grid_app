@@ -580,6 +580,56 @@ void main() {
     expect(find.text('Повторить'), findsNothing);
   });
 
+  testWidgets(
+    'a failed sound preview keeps the current file and permits a retry',
+    (tester) async {
+      const sound = 'place_123.wav';
+      const initial = AppSettings(customPlaceSoundPath: sound);
+      final store = FakeSettingsStore(initial);
+      final deleted = <String>[];
+      final settings = AppSettingsController(
+        store: store,
+        initial: initial,
+        deleteUnusedCopy: (path) async => deleted.add(path),
+      );
+      final audio = FakeGameAudio()..previewResult = false;
+      await tester.pumpWidget(
+        localizedApp(
+          home: SettingsScreen(
+            game: GameController(),
+            settings: settings,
+            audio: audio,
+          ),
+        ),
+      );
+      await tester.scrollUntilVisible(
+        find.text(sound),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      final preview = find.text('Прослушать').first;
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
+      await tester.tap(preview);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Не удалось воспроизвести звук. Попробуйте ещё раз.'),
+        findsOneWidget,
+      );
+      expect(settings.customPlaceSoundPath, sound);
+      expect(store.stored.customPlaceSoundPath, sound);
+      expect(deleted, isEmpty);
+      audio.previewResult = true;
+      await tester.tap(preview);
+      await tester.pumpAndSettle();
+      expect(
+        audio.events.where((event) => event == 'preview:place'),
+        hasLength(2),
+      );
+    },
+  );
+
   testWidgets('toggles update settings state and persist', (tester) async {
     final store = FakeSettingsStore();
     final settings = AppSettingsController(store: store);

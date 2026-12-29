@@ -121,7 +121,7 @@
   "previewSound": "Preview",
   "chooseSound": "Choose file",
   "resetSound": "Reset to standard",
-  "customSoundError": "Could not play this sound file. Standard sound restored.",
+  "customSoundError": "Couldn’t play this sound. Try again.",
   "audioTooLargeError": "Audio file is too large (max 5 MB).",
   "audioUnsupportedError": "Unsupported or damaged audio file. Use MP3, WAV, OGG, or M4A.",
   "sectionAppearance": "Appearance",

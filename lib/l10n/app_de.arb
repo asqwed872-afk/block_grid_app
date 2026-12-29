@@ -59,7 +59,7 @@
   "previewSound": "Anhören",
   "chooseSound": "Datei wählen",
   "resetSound": "Auf Standard zurücksetzen",
-  "customSoundError": "Dieser Ton konnte nicht abgespielt werden. Standardton wiederhergestellt.",
+  "customSoundError": "Dieser Ton konnte nicht abgespielt werden. Versuche es erneut.",
   "audioTooLargeError": "Audiodatei ist zu groß (max. 5 MB).",
   "audioUnsupportedError": "Nicht unterstützte oder beschädigte Audiodatei. Verwende MP3, WAV, OGG oder M4A.",
   "sectionAppearance": "Darstellung",

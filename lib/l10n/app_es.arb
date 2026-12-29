@@ -59,7 +59,7 @@
   "previewSound": "Escuchar",
   "chooseSound": "Elegir archivo",
   "resetSound": "Restablecer al estándar",
-  "customSoundError": "No se pudo reproducir este sonido. Se restauró el sonido estándar.",
+  "customSoundError": "No se pudo reproducir el sonido. Inténtalo de nuevo.",
   "audioTooLargeError": "El archivo de audio es demasiado grande (máx. 5 MB).",
   "audioUnsupportedError": "Archivo de audio no compatible o dañado. Usa MP3, WAV, OGG o M4A.",
   "sectionAppearance": "Apariencia",

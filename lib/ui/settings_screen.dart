@@ -216,10 +216,7 @@ class SettingsScreen extends StatelessWidget {
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return;
     if (_customSoundPath(action) != customPath) return;
-    if (customPath.isNotEmpty) {
-      await _clearCustomSoundPath(action);
-    }
-    if (!context.mounted) return;
+    // Audio output can fail temporarily. Only an explicit reset removes a sound.
     _showMessage(context, l10n.customSoundError);
   }
 

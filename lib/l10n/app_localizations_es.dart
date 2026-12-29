@@ -202,7 +202,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get customSoundError =>
-      'No se pudo reproducir este sonido. Se restauró el sonido estándar.';
+      'No se pudo reproducir el sonido. Inténtalo de nuevo.';
 
   @override
   String get audioTooLargeError =>

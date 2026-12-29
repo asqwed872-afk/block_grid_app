@@ -200,8 +200,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetSound => 'Reset to standard';
 
   @override
-  String get customSoundError =>
-      'Could not play this sound file. Standard sound restored.';
+  String get customSoundError => 'Couldn’t play this sound. Try again.';
 
   @override
   String get audioTooLargeError => 'Audio file is too large (max 5 MB).';

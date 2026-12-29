@@ -464,7 +464,7 @@ abstract class AppLocalizations {
   /// No description provided for @customSoundError.
   ///
   /// In en, this message translates to:
-  /// **'Could not play this sound file. Standard sound restored.'**
+  /// **'Couldn’t play this sound. Try again.'**
   String get customSoundError;
 
   /// No description provided for @audioTooLargeError.

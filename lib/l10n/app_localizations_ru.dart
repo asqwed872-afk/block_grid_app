@@ -202,7 +202,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get customSoundError =>
-      'Не удалось воспроизвести этот звук. Возвращён стандартный звук.';
+      'Не удалось воспроизвести звук. Попробуйте ещё раз.';
 
   @override
   String get audioTooLargeError => 'Аудиофайл слишком большой (максимум 5 МБ).';

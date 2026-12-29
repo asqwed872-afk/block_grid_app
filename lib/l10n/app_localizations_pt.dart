@@ -202,7 +202,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get customSoundError =>
-      'Não foi possível reproduzir este som. O som padrão foi restaurado.';
+      'Não foi possível reproduzir o som. Tenta novamente.';
 
   @override
   String get audioTooLargeError =>
@@ -489,7 +489,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get customSoundError =>
-      'Não foi possível reproduzir este som. O som padrão foi restaurado.';
+      'Não foi possível reproduzir o som. Tente novamente.';
 
   @override
   String get audioTooLargeError =>

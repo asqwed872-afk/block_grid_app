@@ -201,8 +201,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get resetSound => 'Revenir au standard';
 
   @override
-  String get customSoundError =>
-      'Impossible de lire ce son. Le son standard a été restauré.';
+  String get customSoundError => 'Impossible de lire ce son. Réessayez.';
 
   @override
   String get audioTooLargeError =>

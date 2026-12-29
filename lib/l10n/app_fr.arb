@@ -59,7 +59,7 @@
   "previewSound": "Écouter",
   "chooseSound": "Choisir un fichier",
   "resetSound": "Revenir au standard",
-  "customSoundError": "Impossible de lire ce son. Le son standard a été restauré.",
+  "customSoundError": "Impossible de lire ce son. Réessayez.",
   "audioTooLargeError": "Le fichier audio est trop volumineux (max. 5 Mo).",
   "audioUnsupportedError": "Fichier audio non pris en charge ou endommagé. Utilisez MP3, WAV, OGG ou M4A.",
   "sectionAppearance": "Apparence",

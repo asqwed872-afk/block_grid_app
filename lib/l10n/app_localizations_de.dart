@@ -204,7 +204,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get customSoundError =>
-      'Dieser Ton konnte nicht abgespielt werden. Standardton wiederhergestellt.';
+      'Dieser Ton konnte nicht abgespielt werden. Versuche es erneut.';
 
   @override
   String get audioTooLargeError => 'Audiodatei ist zu groß (max. 5 MB).';
