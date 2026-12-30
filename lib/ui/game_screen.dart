@@ -219,8 +219,11 @@ class _GameScreenState extends State<GameScreen>
   void _onDragUpdate(int slot, PointerMoveEvent event) {
     final contact = _contact;
     if (contact == null || event.pointer != contact.pointer) return;
+    // On small boards the last row can be closer than the normal drag
+    // threshold. Keep the tray's cancellation margin for incidental motion.
+    final threshold = _cellSize.clamp(_cancelMargin, kTouchSlop);
     if (_dragSlot == null &&
-        (event.position - contact.start).distance < kTouchSlop) {
+        (event.position - contact.start).distance < threshold) {
       return;
     }
     final piece = _c.tray[slot];

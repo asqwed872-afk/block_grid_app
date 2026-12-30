@@ -124,6 +124,55 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final size in const [Size(220, 232), Size(240, 320)]) {
+    testWidgets('a short vertical drag reaches the bottom row on $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = GameController(rng: Random(1));
+      await game.newGame();
+      game.tray[1] = TrayPiece(PieceCatalog.byId('E01'), 0);
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: game,
+            settings: AppSettingsController(),
+            onMenu: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final board = tester.getRect(find.byType(BoardView));
+      final target =
+          board.bottomLeft + Offset(3.5 * board.width / 8, dragLift(tester));
+      final start = Offset(
+        target.dx,
+        tester.getCenter(find.byType(PieceCells).at(1)).dy,
+      );
+      final tap = await tester.startGesture(start);
+      await tap.moveBy(const Offset(0, -10));
+      await tester.pump();
+      expect(tester.widget<BoardView>(find.byType(BoardView)).preview, isNull);
+      await tap.up();
+      final cancel = await tester.startGesture(start);
+      await cancel.moveTo(board.center);
+      await cancel.moveTo(start);
+      await cancel.up();
+      await tester.pumpAndSettle();
+      expect(game.piecesPlaced, 0);
+      final drag = await tester.startGesture(start);
+      await drag.moveTo(target);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(game.lastPlacedCells, {
+        (7, 3),
+      }, reason: 'Travel ${start.dy - target.dy}');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   for (final size in const [
     Size(320, 480),
     Size(360, 640),
