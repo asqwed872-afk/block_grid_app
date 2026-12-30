@@ -413,6 +413,54 @@ abstract class AppLocalizations {
   /// **'Data'**
   String get sectionData;
 
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// No description provided for @finishedGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Games finished'**
+  String get finishedGames;
+
+  /// No description provided for @playTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time played'**
+  String get playTime;
+
+  /// No description provided for @totalLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines cleared'**
+  String get totalLines;
+
+  /// No description provided for @bestCombo.
+  ///
+  /// In en, this message translates to:
+  /// **'Best combo'**
+  String get bestCombo;
+
+  /// No description provided for @statsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save statistics.'**
+  String get statsSaveFailed;
+
+  /// No description provided for @enableMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn music on'**
+  String get enableMusic;
+
+  /// No description provided for @disableMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn music off'**
+  String get disableMusic;
+
   /// No description provided for @resetBest.
   ///
   /// In en, this message translates to:

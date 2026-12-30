@@ -21,7 +21,7 @@ const _cancelMargin = 12.0;
 
 double _easeOut(double t) => 1 - pow(1 - t, 3).toDouble();
 
-enum _Popup { points, noSpace }
+enum _Popup { points, clear, noSpace }
 
 class GameScreen extends StatefulWidget {
   // Keep the bottom row reachable above the tray center, even on short
@@ -102,6 +102,7 @@ class _GameScreenState extends State<GameScreen>
   bool _routeActive = true;
   bool _windowFits = true;
   late int _entryPlacement;
+  bool _recordAtEntry = false;
   int? _resumedTray;
   List<bool>? _trayAvailability;
   List<bool> get _playable => _trayAvailability ??= List.generate(
@@ -117,6 +118,7 @@ class _GameScreenState extends State<GameScreen>
     // Continue shows the existing position. Only subsequent moves and deals
     // should replay effects, even when resuming from the in-memory controller.
     _entryPlacement = _c.placementSeq;
+    _recordAtEntry = _c.isNewRecord;
     _resumedTray = _c.piecesPlaced > 0 ? _c.traySeq : null;
   }
 
@@ -341,7 +343,11 @@ class _GameScreenState extends State<GameScreen>
     if (_c.place(slot, preview.anchorRow, preview.anchorCol)) {
       _playGameSounds();
       _hapticAfterPlacement();
-      if (!_c.gameOver) _showPopup(_Popup.points);
+      if (!_c.gameOver) {
+        _showPopup(
+          _c.lastLines > 0 && _animationsEnabled ? _Popup.clear : _Popup.points,
+        );
+      }
     }
   }
 
@@ -367,6 +373,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _startNewGame() {
+    _recordAtEntry = false;
     _playClick();
     _popupTimer?.cancel();
     _discardGesture();
@@ -405,6 +412,56 @@ class _GameScreenState extends State<GameScreen>
     } else {
       unawaited(HapticFeedback.selectionClick());
     }
+  }
+
+  bool get _pointsOnBoard =>
+      _popup == _Popup.clear && _dragSlot == null && _animationsEnabled;
+
+  Widget _clearPoints(double size) {
+    double axis(Set<int> lines) {
+      if (lines.isEmpty) return 0;
+      final mean = lines.reduce((a, b) => a + b) / lines.length;
+      return (mean + 0.5) * 2 / GameConfig.boardSize - 1;
+    }
+
+    return IgnorePointer(
+      child: Center(
+        child: SizedBox.square(
+          dimension: size,
+          child: Align(
+            alignment: Alignment(
+              axis(_c.lastClearedCols),
+              axis(_c.lastClearedRows),
+            ),
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey('points-${_c.placementSeq}'),
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 520),
+              onEnd: () {
+                if (_popup == _Popup.clear) {
+                  setState(() => _popup = _Popup.points);
+                }
+              },
+              builder: (context, t, child) => Opacity(
+                opacity: ((1 - t) * 4).clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, -8 * t),
+                  child: child,
+                ),
+              ),
+              child: SizedBox(
+                width: min(96, size * 0.65),
+                height: min(46, size * 0.45),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _moveFeedback(AppLocalizations.of(context)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget? _moveFeedback(AppLocalizations l10n) {
@@ -449,7 +506,7 @@ class _GameScreenState extends State<GameScreen>
             preview.linesToClear == 0)) {
       return null;
     }
-    if (preview == null && (_popup != _Popup.points || _c.lastGained <= 0)) {
+    if (preview == null && (_popup == null || _c.lastGained <= 0)) {
       return null;
     }
     final estimate = preview == null ? null : _c.scoreFor(preview);
@@ -551,7 +608,7 @@ class _GameScreenState extends State<GameScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (record) ...[
-                      Icon(Icons.emoji_events_rounded, size: 14, color: color),
+                      _recordIcon(14, color),
                       const SizedBox(width: 4),
                     ],
                     Text(
@@ -599,11 +656,41 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  Widget _recordIcon(double size, Color color) {
+    final trophy = Icon(Icons.emoji_events_rounded, size: size, color: color);
+    if (!_animationsEnabled || _recordAtEntry) return trophy;
+    return TweenAnimationBuilder<double>(
+      key: const ValueKey('record-pulse'),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 540),
+      builder: (context, t, child) => Transform.scale(
+        scale: 1 + 0.38 * sin(pi * t),
+        child: Transform.rotate(angle: 0.2 * sin(2 * pi * t), child: child),
+      ),
+      child: trophy,
+    );
+  }
+
+  Widget _musicButton(AppLocalizations l10n) {
+    final settings = widget.settings;
+    final audible = settings.musicEnabled && settings.musicVolume > 0;
+    return IconButton(
+      key: const ValueKey('game-music'),
+      tooltip: audible ? l10n.disableMusic : l10n.enableMusic,
+      icon: Icon(audible ? Icons.music_note_rounded : Icons.music_off_rounded),
+      color: audible ? Theme.of(context).colorScheme.primary : null,
+      onPressed: () => settings.toggleMusic(),
+    );
+  }
+
   Widget _narrowScores(AppLocalizations l10n, ColorScheme scheme) {
     Widget value(IconData icon, int number, Color color, String label) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: color),
+        if (icon == Icons.emoji_events_rounded)
+          _recordIcon(16, color)
+        else
+          Icon(icon, size: 16, color: color),
         const SizedBox(width: 4),
         Text(
           '$number',
@@ -650,7 +737,10 @@ class _GameScreenState extends State<GameScreen>
           const SizedBox(width: 4),
           Expanded(
             flex: 2,
-            child: FittedBox(fit: BoxFit.scaleDown, child: _moveFeedback(l10n)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _pointsOnBoard ? null : _moveFeedback(l10n),
+            ),
           ),
         ],
       ),
@@ -677,7 +767,7 @@ class _GameScreenState extends State<GameScreen>
                 height: 46,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: _moveFeedback(l10n),
+                  child: _pointsOnBoard ? null : _moveFeedback(l10n),
                 ),
               ),
               _scoreColumn(
@@ -703,6 +793,7 @@ class _GameScreenState extends State<GameScreen>
                 icon: const Icon(Icons.home_outlined),
               ),
             Expanded(child: scores),
+            if (bounds.maxWidth >= 280) _musicButton(l10n),
             IconButton.outlined(
               onPressed: _confirmRestart,
               tooltip: l10n.restart,
@@ -736,8 +827,10 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 4),
               ],
+              _musicButton(l10n),
+              const SizedBox(width: 4),
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _confirmRestart,
@@ -818,6 +911,7 @@ class _GameScreenState extends State<GameScreen>
                   ),
                 ),
               ),
+              if (_pointsOnBoard) _clearPoints(size),
               if (showHint)
                 Positioned(
                   bottom: 0,

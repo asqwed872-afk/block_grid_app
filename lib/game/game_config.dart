@@ -2,7 +2,7 @@
 const supportUrl = 'https://ko-fi.com/asqwed872_afk';
 
 /// Keep in sync with the version in pubspec.yaml (checked by a test).
-const appVersion = '0.1.3';
+const appVersion = '0.2.0';
 
 /// All tuning constants in one place (spec §13).
 class GameConfig {
@@ -32,6 +32,7 @@ class GameConfig {
 
   static const comboCap = 5;
   static const bestScoreKey = 'best_score_v1';
+  static const statsKey = 'completed_runs_v1';
   static const savedGameKey = 'saved_game_v1';
 
   static const settingsHapticsKey = 'settings_haptics_enabled';

@@ -177,6 +177,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sectionData => 'Datos';
 
   @override
+  String get statistics => 'Estadísticas';
+
+  @override
+  String get finishedGames => 'Partidas terminadas';
+
+  @override
+  String get playTime => 'Tiempo de juego';
+
+  @override
+  String get totalLines => 'Líneas eliminadas';
+
+  @override
+  String get bestCombo => 'Mejor combo';
+
+  @override
+  String get statsSaveFailed => 'No se pudieron guardar las estadísticas.';
+
+  @override
+  String get enableMusic => 'Activar la música';
+
+  @override
+  String get disableMusic => 'Desactivar la música';
+
+  @override
   String get resetBest => 'Restablecer récord';
 
   @override

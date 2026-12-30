@@ -177,6 +177,30 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sectionData => 'Dados';
 
   @override
+  String get statistics => 'Estatísticas';
+
+  @override
+  String get finishedGames => 'Partidas terminadas';
+
+  @override
+  String get playTime => 'Tempo de jogo';
+
+  @override
+  String get totalLines => 'Linhas eliminadas';
+
+  @override
+  String get bestCombo => 'Melhor combo';
+
+  @override
+  String get statsSaveFailed => 'Não foi possível guardar as estatísticas.';
+
+  @override
+  String get enableMusic => 'Ativar música';
+
+  @override
+  String get disableMusic => 'Desativar música';
+
+  @override
   String get resetBest => 'Redefinir recorde';
 
   @override
@@ -507,6 +531,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sectionData => 'Dados';
+
+  @override
+  String get statistics => 'Estatísticas';
+
+  @override
+  String get finishedGames => 'Partidas concluídas';
+
+  @override
+  String get playTime => 'Tempo de jogo';
+
+  @override
+  String get totalLines => 'Linhas eliminadas';
+
+  @override
+  String get bestCombo => 'Melhor combo';
+
+  @override
+  String get statsSaveFailed => 'Não foi possível salvar as estatísticas.';
+
+  @override
+  String get enableMusic => 'Ativar música';
+
+  @override
+  String get disableMusic => 'Desativar música';
 
   @override
   String get resetBest => 'Redefinir recorde';

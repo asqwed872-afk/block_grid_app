@@ -10,6 +10,7 @@ import 'game/best_score_store.dart';
 import 'game/difficulty_adjuster.dart';
 import 'game/game_controller.dart';
 import 'game/game_snapshot.dart';
+import 'game/player_stats.dart';
 import 'game/settings_controller.dart';
 import 'game/settings_store.dart';
 import 'l10n/app_localizations.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
 
   final controller = GameController(
     store: SharedPrefsBestScoreStore(),
+    statsStore: PlayerStatsStore(),
     gameStore: SharedPrefsGameSnapshotStore(),
     rng: Random.secure(),
   );
@@ -87,7 +89,11 @@ class _GameStartupState extends State<GameStartup> {
   Future<bool> _load() async {
     final app = widget.app;
     try {
-      await Future.wait([app.settings.load(), app.controller.loadBest()]);
+      await Future.wait([
+        app.settings.load(),
+        app.controller.loadBest(),
+        app.controller.loadStats(),
+      ]);
       await app.controller.loadSavedGame();
       return true;
     } on Exception {
@@ -356,6 +362,8 @@ class _AppRootState extends State<AppRoot> {
             ? l10n.saveFailed
             : widget.controller.bestSaveFailed
             ? l10n.bestSaveFailed
+            : widget.controller.statsSaveFailed
+            ? l10n.statsSaveFailed
             : widget.settings.saveFailed
             ? l10n.settingsSaveFailed
             : null;

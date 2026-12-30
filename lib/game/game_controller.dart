@@ -10,6 +10,7 @@ import 'game_snapshot.dart';
 import 'models.dart';
 import 'piece_catalog.dart';
 import 'piece_generator.dart';
+import 'player_stats.dart';
 import 'scoring.dart';
 
 /// Drag preview for a candidate anchor.
@@ -48,6 +49,10 @@ class GameController extends ChangeNotifier {
   static const _colorCount = 6;
 
   final BestScoreStore? store;
+  final PlayerStatsStore? statsStore;
+  PlayerStats stats = const PlayerStats();
+  bool statsSaveFailed = false;
+  Future<void> _pendingStats = Future<void>.value();
   final GameSnapshotStore? gameStore;
   final Random _rng;
   final PieceGenerator _generator;
@@ -111,10 +116,15 @@ class GameController extends ChangeNotifier {
   Set<int> lastClearedRows = const {};
   Set<int> lastClearedCols = const {};
 
-  GameController({this.store, this.gameStore, Random? rng, Stopwatch? runClock})
-    : _runClock = runClock ?? Stopwatch(),
-      _rng = rng ?? Random.secure(),
-      _generator = PieceGenerator(rng ?? Random.secure()) {
+  GameController({
+    this.store,
+    this.gameStore,
+    this.statsStore,
+    Random? rng,
+    Stopwatch? runClock,
+  }) : _runClock = runClock ?? Stopwatch(),
+       _rng = rng ?? Random.secure(),
+       _generator = PieceGenerator(rng ?? Random.secure()) {
     _dealTray();
   }
 
@@ -233,8 +243,45 @@ class GameController extends ChangeNotifier {
     return false;
   }
 
+  Future<void> loadStats() async {
+    final pending = _pendingStats;
+    await pending;
+    if (_disposed || pending != _pendingStats || statsSaveFailed) return;
+    final loaded = await statsStore?.load();
+    if (!_disposed && pending == _pendingStats && loaded != null) {
+      stats = loaded;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _saveStats() {
+    final target = statsStore;
+    if (target == null) return _pendingStats;
+    final totals = stats;
+    _pendingStats = _pendingStats.then((_) async {
+      var failed = false;
+      try {
+        await target.save(totals);
+      } catch (_) {
+        failed = true;
+      }
+      if (_disposed || totals != stats || failed == statsSaveFailed) return;
+      statsSaveFailed = failed;
+      notifyListeners();
+    });
+    return _pendingStats;
+  }
+
+  Future<void> _retryStats() async {
+    final pending = _pendingStats;
+    await pending;
+    if (!_disposed && pending == _pendingStats && statsSaveFailed) {
+      await _saveStats();
+    }
+  }
+
   Future<void> saveCurrentGame() async {
-    await Future.wait([_saveRun(), _retryFailedBest()]);
+    await Future.wait([_saveRun(), _retryFailedBest(), _retryStats()]);
   }
 
   Future<void> _saveRun() {
@@ -247,6 +294,7 @@ class GameController extends ChangeNotifier {
     await Future.wait([
       if (saveFailed) _lastWriteWasClear ? clearSavedGame() : _saveRun(),
       _retryFailedBest(),
+      _retryStats(),
     ]);
   }
 
@@ -502,7 +550,15 @@ class GameController extends ChangeNotifier {
     }
     _checkGameOver();
     hasActiveRun = !gameOver;
-    if (gameOver) _runClock.stop();
+    if (gameOver) {
+      _runClock.stop();
+      stats = stats.finish(
+        elapsed: elapsedSeconds,
+        cleared: linesCleared,
+        peak: maxCombo,
+      );
+      unawaited(_saveStats());
+    }
     unawaited(_writeSnapshot(gameOver ? null : _toSnapshot()));
     notifyListeners();
     return true;

@@ -682,6 +682,13 @@ void main() {
     await settings.setPreviewLinesEnabled(false);
     await tester.pump();
     await finger.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      tester.getCenter(find.text('+21')).dy,
+      closeTo(board.top + cell / 2, cell / 2),
+    );
+    expect(tester.getRect(find.byType(BoardView)), board);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.visibility_outlined), findsNothing);
     expect(game.score, 21);
@@ -853,6 +860,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(trophy, findsNothing);
       expect(game.place(1, 1, 1), isTrue);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('record-pulse')), findsOneWidget);
       await tester.pumpAndSettle();
       expect(trophy, findsOneWidget);
       expect(find.bySemanticsLabel('Новый рекорд! 2'), findsOneWidget);

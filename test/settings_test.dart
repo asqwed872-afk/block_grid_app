@@ -971,7 +971,11 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     final light = find.widgetWithText(ListTile, 'Светлая');
-    await tester.ensureVisible(light);
+    await tester.scrollUntilVisible(
+      light,
+      -120,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     expect(tester.widget<ListTile>(light).selected, isFalse);
     expect(find.text('Свой фон'), findsOneWidget);

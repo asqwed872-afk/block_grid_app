@@ -177,6 +177,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sectionData => 'Данные';
 
   @override
+  String get statistics => 'Статистика';
+
+  @override
+  String get finishedGames => 'Завершено партий';
+
+  @override
+  String get playTime => 'Время в игре';
+
+  @override
+  String get totalLines => 'Очищено линий';
+
+  @override
+  String get bestCombo => 'Лучшее комбо';
+
+  @override
+  String get statsSaveFailed => 'Не удалось сохранить статистику.';
+
+  @override
+  String get enableMusic => 'Включить музыку';
+
+  @override
+  String get disableMusic => 'Выключить музыку';
+
+  @override
   String get resetBest => 'Сбросить рекорд';
 
   @override

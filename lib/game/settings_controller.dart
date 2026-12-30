@@ -130,6 +130,18 @@ class AppSettingsController extends ChangeNotifier {
   Future<void> setMusicEnabled(bool value) =>
       _apply(_settings.copyWith(musicEnabled: value));
 
+  Future<void> toggleMusic() {
+    final enable = !musicEnabled || musicVolume == 0;
+    return _apply(
+      _settings.copyWith(
+        musicEnabled: enable,
+        musicVolume: enable && musicVolume == 0
+            ? AppSettings.defaultMusicVolume
+            : musicVolume,
+      ),
+    );
+  }
+
   Future<void> setSfxVolume(double value) =>
       _apply(_settings.copyWith(sfxVolume: value.clamp(0.0, 1.0).toDouble()));
 

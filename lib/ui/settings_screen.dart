@@ -72,6 +72,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _showStats(BuildContext context) async {
+    _click();
+    final l10n = AppLocalizations.of(context);
+    final totals = game.stats;
+    String two(int value) => value.toString().padLeft(2, '0');
+    final time =
+        '${totals.seconds ~/ 3600}:${two(totals.seconds ~/ 60 % 60)}:${two(totals.seconds % 60)}';
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        final scheme = Theme.of(context).colorScheme;
+        Widget stat(IconData icon, String name, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            children: [
+              Icon(icon, size: 22, color: scheme.primary),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: Theme.of(context).textTheme.bodyMedium),
+                    Text(
+                      value,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        return AlertDialog(
+          scrollable: true,
+          title: Text(l10n.statistics),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              stat(
+                Icons.sports_esports_outlined,
+                l10n.finishedGames,
+                '${totals.games}',
+              ),
+              stat(Icons.timer_outlined, l10n.playTime, time),
+              stat(
+                Icons.view_headline_rounded,
+                l10n.totalLines,
+                '${totals.lines}',
+              ),
+              stat(
+                Icons.bolt_rounded,
+                l10n.bestCombo,
+                totals.combo >= 2 ? '×${totals.combo}' : '—',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _confirmReset(BuildContext context) async {
     if (_resettingBest || game.best == 0) return;
     final l10n = AppLocalizations.of(context);
@@ -852,6 +920,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               _sectionTitle(context, l10n.sectionData),
+              ListTile(
+                leading: Icon(Icons.bar_chart_rounded, color: scheme.primary),
+                title: Text(l10n.statistics),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _showStats(context),
+              ),
               ListTile(
                 enabled: canReset,
                 leading: Icon(
