@@ -539,8 +539,9 @@ class _GameScreenState extends State<GameScreen>
         label: semanticLabel,
         child: Column(
           children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 22),
+            // Scaling a longer label or score must not resize the playfield.
+            SizedBox(
+              height: 20,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(
@@ -563,8 +564,8 @@ class _GameScreenState extends State<GameScreen>
                 ),
               ),
             ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 38),
+            SizedBox(
+              height: 36,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

@@ -552,6 +552,36 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a longer score does not move the board or tray on a short screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = GameController(rng: Random(1));
+      await game.newGame();
+      game.score = game.best = 99;
+      game.tray[0] = TrayPiece(PieceCatalog.byId('E01'), 0);
+      await tester.pumpWidget(
+        localizedApp(
+          home: GameScreen(
+            controller: game,
+            settings: AppSettingsController(),
+            onMenu: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final board = tester.getRect(find.byType(BoardView));
+      final tray = tester.getCenter(find.byType(PieceCells).last);
+      expect(game.place(0, 0, 0), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('100'), findsNWidgets(2));
+      expect(tester.getRect(find.byType(BoardView)), board);
+      expect(tester.getCenter(find.byType(PieceCells).last), tray);
+    },
+  );
+
   testWidgets('combo feedback does not cover controls or shift the board', (
     tester,
   ) async {
