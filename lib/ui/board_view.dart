@@ -15,27 +15,43 @@ const pieceColors = <Color>[
 
 /// Keep saved color indices stable while matching the contrast of the board.
 class BoardPalette {
-  const BoardPalette._(this.surface, this.empty, this.pieces);
+  const BoardPalette._(this.surface, this.empty, this.pieces, {this.edges});
   final Color surface;
   final Color empty;
   final List<Color> pieces;
+  final List<Color>? edges;
   static const dark = BoardPalette._(
     Color(0xFF101C24),
     Color(0xFF30404C),
     pieceColors,
   );
-  static const light = BoardPalette._(Colors.white, Color(0xFFCFD9E3), [
-    Color(0xFF168269),
-    Color(0xFF356DCB),
-    Color(0xFFAB6900),
-    Color(0xFFC74839),
-    Color(0xFF8052C3),
-    Color(0xFF098399),
-  ]);
+  static const light = BoardPalette._(
+    Colors.white,
+    Color(0xFFCFD9E3),
+    [
+      Color(0xFF35B899),
+      Color(0xFF6395FA),
+      Color(0xFFFFB642),
+      Color(0xFFFF7365),
+      Color(0xFFA685EC),
+      Color(0xFF38BAD6),
+    ],
+    // Keep contrast at the tile boundary without darkening its entire face.
+    edges: [
+      Color(0xFF168269),
+      Color(0xFF356DCB),
+      Color(0xFFAB6900),
+      Color(0xFFC74839),
+      Color(0xFF8052C3),
+      Color(0xFF098399),
+    ],
+  );
   static BoardPalette of(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? dark : light;
 
   Color piece(int index) => pieces[index % pieces.length];
+
+  Color? edge(int index) => edges?[index % pieces.length];
 }
 
 /// Renders a piece shape at a given cell size.
@@ -55,12 +71,12 @@ class PieceCells extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = BoardPalette.of(context).piece(colorIndex);
+    final palette = BoardPalette.of(context);
     return Opacity(
       opacity: opacity,
       child: CustomPaint(
         size: Size(def.width * cellSize, def.height * cellSize),
-        painter: _PiecePainter(def, cellSize, color),
+        painter: _PiecePainter(def, cellSize, palette, colorIndex),
       ),
     );
   }
@@ -68,18 +84,19 @@ class PieceCells extends StatelessWidget {
 
 // A moving piece needs one layout box, even for shapes with holes.
 class _PiecePainter extends CustomPainter {
-  const _PiecePainter(this.def, this.cell, this.color);
+  const _PiecePainter(this.def, this.cell, this.palette, this.colorIndex);
 
   final PieceDef def;
   final double cell;
-  final Color color;
+  final BoardPalette palette;
+  final int colorIndex;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (cell <= 3) return;
-    final paint = Paint()..color = color;
+    final paint = Paint();
     for (final (row, col) in def.cells) {
-      canvas.drawRRect(_tileRect(row, col, cell), paint);
+      _paintTile(canvas, paint, _tileRect(row, col, cell), palette, colorIndex);
     }
   }
 
@@ -87,7 +104,24 @@ class _PiecePainter extends CustomPainter {
   bool shouldRepaint(_PiecePainter oldDelegate) =>
       def != oldDelegate.def ||
       cell != oldDelegate.cell ||
-      color != oldDelegate.color;
+      palette != oldDelegate.palette ||
+      colorIndex != oldDelegate.colorIndex;
+}
+
+void _paintTile(
+  Canvas canvas,
+  Paint brush,
+  RRect tile,
+  BoardPalette palette,
+  int value,
+) {
+  final edge = value < 0 ? null : palette.edge(value);
+  if (edge != null) {
+    canvas.drawRRect(tile, brush..color = edge);
+    tile = tile.deflate((tile.width * 0.035).clamp(0.0, 1.5));
+  }
+  brush.color = value < 0 ? palette.empty : palette.piece(value);
+  canvas.drawRRect(tile, brush);
 }
 
 RRect _tileRect(int row, int col, double cell) => RRect.fromRectAndRadius(
@@ -298,7 +332,6 @@ class _TilePainter extends CustomPainter {
     for (var r = 0; r < 8; r++) {
       for (var c = 0; c < 8; c++) {
         final value = tiles[r * 8 + c];
-        brush.color = value < 0 ? palette.empty : palette.piece(value);
         final factor = scale < 1 && value >= 0 && placed.contains((r, c))
             ? scale
             : 1.0;
@@ -308,9 +341,12 @@ class _TilePainter extends CustomPainter {
           width: extent,
           height: extent,
         );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.18 * factor)),
+        _paintTile(
+          canvas,
           brush,
+          RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.18 * factor)),
+          palette,
+          value,
         );
       }
     }

@@ -49,7 +49,7 @@ void main() {
     }
   });
 
-  test('all six block colors contrast with empty cells in both palettes', () {
+  test('all six block boundaries contrast with empty cells in both themes', () {
     for (final palette in [BoardPalette.light, BoardPalette.dark]) {
       expect(palette.pieces.toSet(), hasLength(6));
       final empty = palette.empty.computeLuminance() + 0.05;
@@ -59,7 +59,8 @@ void main() {
         surface > empty ? surface / empty : empty / surface,
         greaterThanOrEqualTo(1.4),
       );
-      for (final color in palette.pieces) {
+      for (var i = 0; i < palette.pieces.length; i++) {
+        final color = palette.edge(i) ?? palette.piece(i);
         final filled = color.computeLuminance() + 0.05;
         final ratio = filled > empty ? filled / empty : empty / filled;
         expect(
@@ -68,6 +69,59 @@ void main() {
           reason: '$color on ${palette.empty}',
         );
       }
+    }
+  });
+
+  test(
+    'light tile faces stay at least as bright as their dark theme peers',
+    () {
+      for (var i = 0; i < pieceColors.length; i++) {
+        expect(
+          BoardPalette.light.piece(i).computeLuminance(),
+          greaterThanOrEqualTo(BoardPalette.dark.piece(i).computeLuminance()),
+          reason: 'Color index $i',
+        );
+      }
+    },
+  );
+
+  testWidgets('light board and tray draw the same bright tile and rim', (
+    tester,
+  ) async {
+    const palette = BoardPalette.light;
+    final board = List.filled(64, -1)..[0] = 2;
+    await tester.pumpWidget(
+      Theme(
+        data: ThemeData.light(),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              BoardView(board: board, size: 320, preview: null),
+              PieceCells(
+                def: PieceCatalog.byId('E01'),
+                cellSize: 40,
+                colorIndex: 2,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final tile = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(1.5, 1.5, 37, 37),
+      Radius.circular(40 * 0.18),
+    );
+    final tiles = find.byKey(const ValueKey('board-tiles'));
+    for (final widget in [tiles, find.byType(PieceCells)]) {
+      final pattern = paints;
+      if (widget == tiles) pattern.rrect(color: palette.surface);
+      expect(
+        widget,
+        pattern
+          ..rrect(rrect: tile, color: palette.edge(2)!)
+          ..rrect(rrect: tile.deflate(37 * 0.035), color: palette.piece(2)),
+      );
     }
   });
 
