@@ -4,15 +4,17 @@
 
 [Download the Android APK](https://github.com/asqwed872-afk/block_grid_app/releases/latest/download/app-release.apk) · [Release notes](https://github.com/asqwed872-afk/block_grid_app/releases/latest) · [Русский](README.ru.md)
 
-## Block Grid 0.1.2
+## Block Grid 0.2.0
 
-Every successful move is saved locally. Use **Menu** or Android Back to pause, then choose **Continue** to pick up where you left off. The new summary shows only the time spent playing.
+Light mode now uses brighter blocks with contrasting edges. Tap the music note during play to toggle the soundtrack. Points appear near cleared lines and a trophy celebrates a new best. Open **Settings → Data → Statistics** to see your completed games.
 
 <p align="center">
   <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" width="32%" alt="Main menu with Continue"></a>
   <a href="docs/screenshots/gameplay.png"><img src="docs/screenshots/gameplay.png" width="32%" alt="Board and tray"></a>
   <a href="docs/screenshots/gameover.png"><img src="docs/screenshots/gameover.png" width="32%" alt="Run summary"></a>
 </p>
+
+[Dark theme](docs/screenshots/dark.png) · [Statistics](docs/screenshots/stats.png) · [0.2.0 release notes](RELEASE_NOTES_v0.2.0.md)
 
 ## Rules
 
@@ -34,7 +36,7 @@ Every successful move is saved locally. Use **Menu** or Android Back to pause, t
 
 - No ads, ad SDKs, analytics, Firebase, accounts, servers, leaderboards, or in-app purchases.
 - The app does not request the `INTERNET` permission and works fully offline (including airplane mode).
-- Only the best score, the unfinished run, and app settings (feel, sound, volumes, difficulty, language, theme, custom file paths) are stored locally on the device (`shared_preferences`, keys `best_score_v1`, `saved_game_v1`, and `settings_*`); nothing is sent to a server. Imported custom sound and background copies are stored in the app's private documents folder; no external storage permissions are requested. A saved run is cleared after game over or when a new game starts.
+- The best score, unfinished run, statistics and settings stay on the device in `shared_preferences` under `best_score_v1`, `saved_game_v1`, `completed_runs_v1` and `settings_*`. Imported sounds and backgrounds are copied to the private app folder. Finishing a game or starting a new one clears the saved position.
 - The optional "Support the author" button opens the Ko-fi page in your phone's external browser. No payment form or payment processing happens inside the app.
 
 ## Saving, resuming, and run summary
@@ -52,13 +54,14 @@ Open **Settings** from the main menu to change:
 - **Line highlight** — whole-row/column preview during a drag when a line would clear. Piece validity preview still works when off.
 - **Sound effects** — on/off and volume (0–100%). Built-in placement, line-clear, combo, game-over, and click sounds are generated locally for the project. Sound effects are on by default.
 - **Music** — on/off and volume (0–100%), with a calm built-in looping track. Music is off by default so the first launch stays quiet.
+- **Statistics** — games finished since 0.2.0, active time in those games, lines cleared and best combo. Resetting the high score leaves these totals intact.
 - **Custom sounds** — choose local MP3, WAV, OGG, or M4A files (up to 5 MB) for placement, line clear, and game over; preview them and reset any action to the standard sound. Files are copied to private app storage; broken files show an error and keep the previous sound.
 - **Difficulty** — Off (default, base odds only), Weak, Medium, or Strong adaptive class-probability correction. The selected level is saved locally.
 - **Language** — System (follow the phone), Russian, English, Spanish, Portuguese, Brazilian Portuguese, German, or French. Changes apply immediately.
 - **Appearance** — Dark (default), Light, or Gradient theme, plus an optional custom background image chosen from JPG, PNG, or WebP (up to 10 MB). The image is resized, copied to private app storage, scaled without distortion with a dark readability overlay, and can be removed to return to the selected built-in theme. Choosing a built-in theme also returns to that theme and removes the custom background.
 - **Reset best score** — asks for confirmation and clears only the best score; settings, theme, and custom files are kept.
 
-The About section shows version `0.1.2`. All settings persist locally. Run `python tool/generate_audio.py` to recreate the built-in audio files in `assets/audio/`.
+The About section shows version `0.2.0`. All settings persist locally. Run `python tool/generate_audio.py` to recreate the built-in audio files in `assets/audio/`.
 
 ## Languages
 
@@ -104,7 +107,7 @@ Requires an installed Android SDK and a configured `android/local.properties` fo
 
 Release builds read signing data from `key.properties` (checked in the project root first, then in `android/`). Real keystores and passwords are local secrets and are excluded by `.gitignore`.
 
-To update 0.1.1, reuse its signing key. If the keystore and `key.properties` are already configured, skip to step 3. Build `0.1.2+3` keeps the package ID `com.asqwed872.blockgrid`.
+Use the existing signing key for updates. If the keystore and `key.properties` are already configured, skip to step 3. Build `0.2.0+5` keeps the package ID `com.asqwed872.blockgrid`.
 
 1. Only for a first independent build without an existing key, create the `android/app/keystore` directory and run the following command from the project root.
 
@@ -118,7 +121,7 @@ To update 0.1.1, reuse its signing key. If the keystore and `key.properties` are
 
 ## Installing the APK
 
-Install 0.1.2 directly over 0.1.1. Uninstalling the game removes local progress. Android automatic backup is disabled.
+Install 0.2.0 directly over 0.1.1, 0.1.2 or the 0.1.3 test build. Version 0.1.0 remains a separate app. Uninstalling the game removes local progress. Android automatic backup is disabled.
 
 1. Copy `app-release.apk` to your Android phone.
 2. Allow installation from unknown sources for the file manager or browser you use.
